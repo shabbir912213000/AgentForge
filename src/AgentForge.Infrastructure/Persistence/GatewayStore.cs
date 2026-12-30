@@ -45,6 +45,7 @@ public sealed partial class GatewayStore(Fixture fixture, SettingsStore settings
         var project = ProjectSettings.RequireScope(snapshot, request.Scope?.ProjectId ?? "", request.Scope);
         var reader = project.Agents.SingleOrDefault(a => a.Definition.Id == request.ReaderId)?.Definition
             ?? throw new SettingsConflict("invalid_request");
+        (await DispatchGate.Load(db, fixture.Id)).RequireAssignment(project.Id, reader.Id);
         await using var insert = new NpgsqlCommand($"""
             INSERT INTO access.simulations
                 (installation,actor,request_id,fingerprint,session_id,{AssignmentColumns})
@@ -90,6 +91,8 @@ public sealed partial class GatewayStore(Fixture fixture, SettingsStore settings
         if (verdict.Outcome != "Deny")
         {
             if (await Ended(db, request.RunId)) verdict = new("Deny", "run_ended");
+            else if ((await DispatchGate.Load(db, fixture.Id)).Emergency)
+                verdict = new("Deny", "emergency_hold", verdict.Target);
             else if (verdict.Outcome == "Ask")
             {
                 var existing = await Load(db, snapshot, session.Actor, request.RunId);
@@ -101,7 +104,8 @@ public sealed partial class GatewayStore(Fixture fixture, SettingsStore settings
                     return new((await Inspect(db, session.Actor, duplicate.Id))!, null);
                 }
                 var grant = existing.FirstOrDefault(r => r.ActiveRunGrant &&
-                    r.Grant(snapshot.Revision, true).Covers(check, verdict.Target!));
+                    r.Grant(snapshot.Revision, true).Covers(check, verdict.Target!) &&
+                    !existing.Any(other => other.RevokedCoverage(r.Current.Id, verdict.Target!)));
                 if (grant != null)
                     verdict = await authorization.Authorize(check with { Grant = grant.Grant(snapshot.Revision, true) });
             }

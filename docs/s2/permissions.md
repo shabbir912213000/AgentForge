@@ -22,13 +22,19 @@ Changing `AF_ONCE_SECONDS` updates the Inbox revision. On refresh, Inbox clears 
 
 A change to project settings invalidates outstanding operations. Review the new scope and start a new simulation. The one exception for pending work is the reviewed Ask → Allow promotion made in Inbox. Older waits keep their individual authorization requirement. A fresh internal attempt uses the current definition, connection, reader, action and target revision. The browser cannot extend an expired attempt. A missing credential produces an evidence-unavailable denial.
 
-The API polls committed intents every two seconds. Decision, expiry, dispatch and settings changes serialize on the fictional connection. The local adapter call record, audit and unique intent disposition commit together. On lost acknowledgement the next dispatch first checks for that disposition. A prior transaction that rolled back left no adapter effect. A retry checks current authority again. A denied or completed disposition ends delivery. This proof applies to the transactional simulator. External effects with independent commit points need provider reconciliation before retry.
+The API polls committed intents every two seconds. Decision, expiry, dispatch and settings changes serialize on the fictional connection. For immediate reads the local adapter call record, audit and unique intent disposition commit together. On lost acknowledgement the next dispatch first checks for that disposition. A prior transaction that rolled back left no adapter effect. A retry checks current authority again. A denied or completed disposition ends delivery. This proof applies to the transactional simulator. External effects with independent commit points need provider reconciliation before retry.
+
+Use [Operations](controls.md) to inspect pauses and queued reads. To test revocation during a read, check **Simulate a delayed response** before **Allow once** or **Allow for this run**. The read holds a slot until the simulator records its result or isolates it. The API option is `"deferCompletion": true`.
+
+If **Allow once** expires during a delayed read, the simulator isolates the read, removes its copies and releases the slot. The outcome remains unresolved. Choose **Return late result** in Operations to record the denial. Inbox then offers **Approve and resume** if the run is still eligible. Returning a result never repeats the read.
+
+Revoking a covered read withdraws access to that target under the same run grant. For example, revoking Orders also stops its queued graph lookup and isolates its active cached read. Portal keeps its own access. **Revoke run grant** withdraws coverage for every target under that grant.
 
 ## Administration API
 
 Use the [session protocol](local-session.md#http-and-live-updates) and [generated contract](../../contracts/v1.json). Send the matching Origin and `X-AgentForge` proof on POST. The base path is `/api/v1/administration/gateway/permissions`.
 
-- GET returns the current revision and grouped operations, including deadlines, history and dispatch receipts. Each row reports the reader's `currentPolicy` for the action in the run's project and preserves the original Ask `reason`. Add `?runId=<UUID>` to inspect one simulation. Each request ID is the original Ask decision ID. A repeat of the same operation and resource in that simulation reuses the original Ask. Query Inbox for its current state.
+- GET returns the current revision and grouped operations, including deadlines, history and dispatch receipts. A dispatch outcome of `Active` or `Isolated` means the simulated call still awaits a terminal result. Each row reports the reader's `currentPolicy` for the action in the run's project and preserves the original Ask `reason`. Add `?runId=<UUID>` to inspect one simulation. Each request ID is the original Ask decision ID. A repeat of the same operation and resource in that simulation reuses the original Ask. Query Inbox for its current state.
 - POST a selection with a new UUID in `Idempotency-Key`. Supply the Inbox revision and each selected operation's current event ID. The revision covers both project settings and the displayed Allow once and Approve and resume lifetime. The receipt records `selectedRequestIds` separately from the resulting `intents`. One run grant can cover both Portal and Orders. The audit field `explicitlySelected` records whether the operator selected each request, even when the grant covers both. A repeat with the same key and payload returns that receipt. A changed payload returns 409 `key_conflict`. Stale submissions return 409 `permission_stale`. An attempted cross-project Always returns 403 `scope_mismatch`.
 - POST `/{intent}/dispatch` to deliver or reconcile one authorized intent explicitly. The server resolves every operation detail from storage. Concurrent delivery returns the same disposition, including after restart. An earlier success grants no new read.
 
@@ -49,8 +55,8 @@ Use the [session protocol](local-session.md#http-and-live-updates) and [generate
 | Run | Also covers other pending and future reads of the same action in this run's project. Outside that project, covers only the named resource |
 | Always | Selected in-project requests and the saved action for future runs in that project |
 | Deny | Stops only the selected requests |
-| Resume | Fresh authority for an expired request or elapsed unused grant |
-| Revoke | Cancels unused authority or the selected run grant, including dependent queued reads. Change saved permissions in Settings |
+| Resume | Fresh authority for an expired request or elapsed grant. An unresolved call returns 409 `read_unresolved` |
+| Revoke | Withdraws the selected grant, including dependent queued reads. Isolates affected active reads. Change saved permissions in Settings |
 | End | Ends the simulation. Send an empty selection |
 
 ## Reproduce

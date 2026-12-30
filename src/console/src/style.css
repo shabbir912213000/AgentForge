@@ -57,3 +57,21 @@ footer { margin-bottom: 40px; }
 .permissions .secondary { background: #e4ebf4; color: #164484; }
 .permissions .deny { background: #98213e; }
 .permissions :focus-visible { outline: 3px solid #2178b9; outline-offset: 3px; }
+.hold { padding: 12px 16px; margin-bottom: 20px; background: #fff1d6; color: #774100; border-radius: 8px; }
+.warning { background: #fff5f5; color: #98213e; border: 1px solid currentColor; }
+.operations h1 { margin-bottom: 16px; }
+.operations h3 { margin-bottom: 0; font-size: 16px; }
+.operations .scope, .operations li { padding-top: 10px; margin-top: 10px; border-top: 1px solid #dce2eb; }
+.operations .badge { font-size: 14px; margin-left: 8px; }
+.operations button { margin: 4px 0; padding: 8px 14px; }
+.operations .stop { background: #98213e; }
+.operations .secondary { background: #e4ebf4; color: #164484; }
+.operations .review { background: #eef6fd; padding: 16px; border-radius: 8px; width: 100%; color: #1c283c; }
+.operations .review button { margin-right: 12px; }
+.operations li p { margin: 4px 0; }
+.operations summary { margin-top: 16px; color: #194fa4; cursor: pointer; }
+.operations :focus-visible { outline: 3px solid #2178b9; outline-offset: 3px; }
+.operations [role=status], .operations [role=alert] {
+  position: sticky; top: 12px; padding: 12px; background: #fff5f5; border: 1px solid currentColor; border-radius: 8px;
+}
+.operations [role=status] { color: #145541; background: #def7ed; }

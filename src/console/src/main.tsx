@@ -6,6 +6,7 @@ import type { paths, components } from './api'
 import { intentKey } from './intent'
 import { Settings } from './Settings'
 import { Inbox } from './Inbox'
+import { DispatchNotice, Operations } from './Operations'
 import './style.css'
 
 const api = createClient<paths>()
@@ -106,6 +107,7 @@ function useRunConsole(proof: string) {
 function Console({ proof }: { proof: string }) {
   const project = new URLSearchParams(location.search).get('settings')
   const inbox = new URLSearchParams(location.search).has('inbox')
+  const operations = new URLSearchParams(location.search).has('operations')
   const { active, last, run, receipt, command, installation, resumeRecorded } = useRunConsole(proof)
   const signOut = useMutation({
     mutationFn: async () => {
@@ -126,8 +128,11 @@ function Console({ proof }: { proof: string }) {
     <main id="run">
       {signOut.isError && <p role="alert">Sign-out unconfirmed. Reload and try again.</p>}
       <nav aria-label="Console"><a href="./">Runs</a> · {inbox ? 'Inbox' : <a href="?inbox">Inbox</a>} · {' '}
+        {operations ? 'Operations' : <a href="?operations">Operations</a>} · {' '}
         {project === null ? <a href="?settings=storefront">Settings</a> : 'Settings'}</nav>
-      {inbox ? <Inbox api={api} proof={proof} /> :
+      {!operations && <DispatchNotice api={api} />}
+      {operations ? <Operations api={api} proof={proof} /> :
+        inbox ? <Inbox api={api} proof={proof} /> :
         project !== null ? <Settings api={api} proof={proof} projectId={project} /> : <>
       <section>
         <div className="row">

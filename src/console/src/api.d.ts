@@ -1210,6 +1210,161 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/administration/gateway/controls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    preview?: string;
+                    summary?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ControlSnapshot"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Antiforgery proof from GET /sign-in for code exchange or GET /api/v1/session for signed-in changes. Send the matching cookie and Origin. */
+                    "X-AgentForge": string;
+                    "Idempotency-Key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ControlCommand"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ControlReceipt"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/administration/gateway/simulations": {
         parameters: {
             query?: never;
@@ -1465,6 +1620,52 @@ export interface components {
             definition: components["schemas"]["ReaderDefinition"];
             reads: components["schemas"]["ReadChange"][];
         };
+        ControlCommand: {
+            action: string;
+            target: string;
+            expectedRevision: string;
+            previewToken: null | string;
+        };
+        ControlledRead: {
+            /** Format: uuid */
+            intentId: string;
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            runId: string;
+            projectId: string;
+            readerId: string;
+            workflow: string;
+            ticket: string;
+            operation: string;
+            resource: string;
+            state: string;
+            reason: string;
+            blockers: string[];
+            affected: boolean;
+            eligible: boolean;
+            /** Format: int32 */
+            copies: number | string;
+            unresolved: boolean;
+            slotReserved: boolean;
+            advanced: boolean;
+        };
+        ControlReceipt: {
+            /** Format: uuid */
+            commandId: string;
+            action: string;
+            target: string;
+        };
+        ControlSnapshot: {
+            revision: string;
+            controls: components["schemas"]["DispatchControl"][];
+            /** Format: int32 */
+            capacity: number | string;
+            /** Format: int32 */
+            reserved: number | string;
+            work: components["schemas"]["ControlledRead"][];
+            previewToken: null | string;
+        };
         CredentialInput: {
             scope: components["schemas"]["ProjectScope"];
             secret: string;
@@ -1472,6 +1673,12 @@ export interface components {
         DiscoveryFilter: {
             assignee: string;
             status: string;
+        };
+        DispatchControl: {
+            id: string;
+            scope: string;
+            name: string;
+            held: boolean;
         };
         DispatchReceipt: {
             /** Format: uuid */
@@ -1500,6 +1707,8 @@ export interface components {
             expectedRevision: string;
             choice: string;
             selected: components["schemas"]["PermissionSelection"][];
+            /** @default false */
+            deferCompletion: boolean;
         };
         PermissionEvent: {
             /** Format: uuid */

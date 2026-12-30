@@ -26,6 +26,8 @@ const reasons: Record<string, string> = {
   unmapped_resource: 'No project maps this resource.',
   evidence_unavailable: 'Check the shared credential and test the connection.',
   stale_assignment: 'Settings changed. Reload and review the saved revision.',
+  emergency_hold: 'Emergency hold blocks new reads. Review the hold in Operations.',
+  dispatch_paused: 'Dispatch is paused. Review the affected scopes in Operations.',
 }
 
 export function Gateway({ api, proof, snapshot, scope }: Props) {

@@ -1,4 +1,5 @@
-param([ValidateSet('hybrid','compose')]$Profile = 'hybrid', [switch]$SettingsOnly, [switch]$GatewayOnly, [switch]$PermissionsOnly)
+param([ValidateSet('hybrid','compose')]$Profile = 'hybrid', [switch]$SettingsOnly, [switch]$GatewayOnly,
+    [switch]$PermissionsOnly, [switch]$ControlsOnly)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $env:TEST_PROFILE = $Profile
@@ -18,6 +19,7 @@ $timer = [Diagnostics.Stopwatch]::StartNew()
 try {
     $filter = if ($GatewayOnly) { 'Category=Acceptance&Slice=Gateway' }
         elseif ($PermissionsOnly) { 'Category=Acceptance&Slice=Permissions' }
+        elseif ($ControlsOnly) { 'Category=Acceptance&Slice=Controls' }
         elseif ($SettingsOnly) { 'Category=Acceptance&Slice=Settings' }
         else { 'Category=Acceptance' }
     dotnet test --no-build --filter $filter --logger 'console;verbosity=detailed'

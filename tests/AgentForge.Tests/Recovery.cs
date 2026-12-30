@@ -348,11 +348,12 @@ public sealed partial class Recovery(ITestOutputHelper output) : IDisposable
         output.WriteLine("Verified four correlated spans without key, body or service password");
     }
 
-    async Task Browser(Fixture fixture, bool gatewayOnly = false, bool permissionsOnly = false)
+    async Task Browser(Fixture fixture, bool gatewayOnly = false, bool permissionsOnly = false,
+        (Guid Active, Guid Pending)? controls = null)
     {
         var filter = gatewayOnly ? "--grep @gateway" : permissionsOnly ? "--grep @permissions" :
-            "--grep-invert @gateway|@permissions";
-        var restart = !gatewayOnly && !permissionsOnly;
+            controls != null ? "--grep @controls" : "--grep-invert @gateway|@permissions|@controls";
+        var restart = !gatewayOnly && !permissionsOnly && controls == null;
         var info = new ProcessStartInfo("node", $"node_modules/@playwright/test/cli.js test {filter}")
         {
             WorkingDirectory = Path.Combine(root, "src/console"),
@@ -362,6 +363,11 @@ public sealed partial class Recovery(ITestOutputHelper output) : IDisposable
             RedirectStandardError = true
         };
         info.Environment.Remove("AF_SERVICE");
+        if (controls is { } runs)
+        {
+            info.Environment["CONTROLS_RUN_ID"] = runs.Active.ToString("D");
+            info.Environment["CONTROLS_QUEUED_RUN_ID"] = runs.Pending.ToString("D");
+        }
         var handshake = Path.Combine(root, ".local", $"restart-{Guid.NewGuid():N}");
         info.Environment["RESTART_HANDSHAKE"] = handshake;
         using var browser = Process.Start(info)!;

@@ -12,7 +12,14 @@ public sealed partial class GatewayStore
         public List<PermissionEvent> Events { get; } = [];
         public PermissionEvent Current => Events[^1];
         public DispatchReceipt? Dispatch { get; set; }
+        public DispatchReceipt? Outstanding { get; set; }
         public bool ActiveRunGrant => !Ended && !Stale && Current is { State: "Granted", Choice: "Run" };
+        public Guid? RunGrantId => Current.Choice switch
+        {
+            "Run" => Current.Id,
+            "Covered" => Current.Source,
+            _ => null
+        };
         public bool CrossProject => Reader.ProjectId != Target.ProjectId;
 
         public ReadGrant Grant(string revision, bool forRun = false) =>
@@ -21,6 +28,15 @@ public sealed partial class GatewayStore
 
         public bool Includes(Wait other) => Reader == other.Reader && Action == other.Action &&
             (CrossProject ? Target == other.Target : !other.CrossProject);
+
+        public bool Revokes(Wait other) => RunGrantId is { } grant && grant == other.RunGrantId &&
+            (ActiveRunGrant || Target == other.Target);
+
+        // Withdrawing just one covered request must not let the same parent
+        // grant recover that target via search, a cache or a graph neighbor.
+        public bool RevokedCoverage(Guid grant, ReadTarget target) =>
+            Target == target && Current.State == "Revoked" &&
+            Events.Any(e => e.Id == Current.Source && e.Choice == "Covered" && e.Source == grant);
 
         public ReadCheck Reissue(SettingsSnapshot snapshot, DateTimeOffset now)
         {
@@ -74,17 +90,21 @@ public sealed partial class GatewayStore
 
     // Every writer holds the shared connection row lock first. Only the latest
     // event may time out. PostgreSQL time is authoritative, including on restart.
-    static Task Expire(NpgsqlConnection db, DateTimeOffset now) => Execute(db, """
-        INSERT INTO access.permission_events (id,request_id,state,choice,recorded_at,source)
-        SELECT gen_random_uuid(),p.id,CASE e.state WHEN 'Pending' THEN 'Expired' ELSE 'Elapsed' END,
-            'Timeout',$1,e.id
-        FROM access.permission_requests p
-        CROSS JOIN LATERAL (SELECT * FROM access.permission_events WHERE request_id=p.id
-            ORDER BY sequence DESC LIMIT 1) e
-        WHERE (e.state='Pending' AND p.deadline <= $1)
-           OR (e.state='Granted' AND e.valid_until <= $1 AND NOT EXISTS
-               (SELECT FROM access.permission_dispatches d WHERE d.intent_id=e.id))
-        """, now);
+    static async Task Expire(NpgsqlConnection db, DateTimeOffset now)
+    {
+        await Execute(db, """
+            INSERT INTO access.permission_events (id,request_id,state,choice,recorded_at,source)
+            SELECT gen_random_uuid(),p.id,CASE e.state WHEN 'Pending' THEN 'Expired' ELSE 'Elapsed' END,
+                'Timeout',$1,e.id
+            FROM access.permission_requests p
+            CROSS JOIN LATERAL (SELECT * FROM access.permission_events WHERE request_id=p.id
+                ORDER BY sequence DESC LIMIT 1) e
+            WHERE (e.state='Pending' AND p.deadline <= $1)
+               OR (e.state='Granted' AND e.valid_until <= $1 AND NOT EXISTS
+                   (SELECT FROM access.permission_dispatches d WHERE d.intent_id=e.id))
+            """, now);
+        await DispatchGate.IsolateInactive(db);
+    }
 
     static T? Optional<T>(NpgsqlDataReader row, int index) where T : struct =>
         row.IsDBNull(index) ? null : row.GetFieldValue<T>(index);
@@ -105,7 +125,8 @@ public sealed partial class GatewayStore
                 z.run_id IS NOT NULL,c.revision IS NULL,
                 e.id,e.state,e.choice,e.recorded_at,e.valid_until,e.command_id,e.source,
                 d.intent_id,d.request_id,d.outcome,d.reason,d.decision_id,d.attempt_id,d.recorded_at,
-                jsonb_exists(cmd.receipt->'SelectedRequestIds',p.id::text)
+                jsonb_exists(cmd.receipt->'SelectedRequestIds',p.id::text),
+                f.decision_id,f.attempt_id,f.started_at,i.reason
             FROM access.permission_requests p
             JOIN access.read_audit a ON a.id=p.id
             JOIN access.simulations s ON s.run_id=p.run_id AND s.attempt_id=a.attempt_id
@@ -115,6 +136,8 @@ public sealed partial class GatewayStore
             LEFT JOIN access.simulation_ends z ON z.run_id=p.run_id
             LEFT JOIN compatible c ON c.revision=a.revision
             LEFT JOIN access.permission_dispatches d ON d.intent_id=e.id
+            LEFT JOIN access.read_flights f ON f.intent_id=e.id AND d.intent_id IS NULL
+            LEFT JOIN access.read_isolations i ON i.intent_id=f.intent_id
             WHERE s.installation=$2 AND s.actor=$3 AND ($4::uuid IS NULL OR s.run_id=$4)
             ORDER BY a.recorded_at DESC,p.id,e.sequence
             """, db);
@@ -137,6 +160,11 @@ public sealed partial class GatewayStore
                 Optional<Guid>(row, 20), Optional<Guid>(row, 21), Optional<bool>(row, 29)));
             if (!row.IsDBNull(22)) wait.Dispatch = Receipt(row, 22);
             else if (row.GetString(16) == "Granted") wait.Dispatch = null;
+            // A timeout supersedes the grant, but the call still belongs to this
+            // request until a terminal disposition reconciles it.
+            if (!row.IsDBNull(30))
+                wait.Outstanding ??= Flight.Pending(wait.Current.Id, id, row.GetGuid(30), row.GetGuid(31),
+                    row.GetFieldValue<DateTimeOffset>(32), row.IsDBNull(33) ? null : row.GetString(33));
         }
         return requests.Values.ToArray();
     }
@@ -167,7 +195,7 @@ public sealed partial class GatewayStore
                     w.Target.ProjectId, w.Target.Revision, w.Reason,
                     agent?.Reads.SingleOrDefault(r => r.Action == w.Action)?.Policy ?? "Deny",
                     "This simulation requires the selected evidence. Denial stops this read only.",
-                    w.Deadline, w.Current, w.Dispatch, w.Events.ToArray())).ToArray());
+                    w.Deadline, w.Current, w.Dispatch ?? w.Outstanding, w.Events.ToArray())).ToArray());
         });
         return new(InboxRevision(snapshot), (int)limits.Once.TotalSeconds, groups.ToArray());
     }

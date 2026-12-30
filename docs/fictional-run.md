@@ -1,4 +1,4 @@
-# S1.1 through S2.4 · Recoverable fictional run
+# S1.1 through S2.5 · Recoverable fictional run
 
 [Backlog and acceptance script](backlog/foundation.md#s11--start-inspect-and-resume-a-fictional-run-once) · [Execution decisions](architecture/decisions/0134-architecture-audit-resolutions.md#353--durable-execution-and-module-ownership) · [Retry policy](architecture/decisions/0141-activity-retries.md) · [Host CLI](architecture/decisions/0145-pilot-delivery.md#384--host-management-commands)
 
@@ -9,6 +9,8 @@ Use [Settings](s2/project-settings.md) to configure Storefront and Finance, chec
 Use [Simulate a read](s2/gateway.md) in Settings to exercise the Access Gateway against the saved settings. The operator can inspect a decision and correlate it with a redacted trace.
 
 Use [Inbox](s2/permissions.md) to decide individual Ask requests, inspect a timeout and authorize a fresh attempt. Permission waits and the access audit survive a fictional run reset.
+
+Use [Operations](s2/controls.md) to pause dispatch, apply an emergency hold and preview a queue before resuming. Revoke an active simulated read in Inbox and check how Operations handles its late result.
 
 ## Start from a checkout
 

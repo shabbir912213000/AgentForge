@@ -13,6 +13,7 @@ public sealed partial class GatewayStore
         var choice = command.Choice;
         if (key == Guid.Empty || command.RunId == Guid.Empty ||
             choice is not ("Once" or "Run" or "Always" or "Deny" or "Resume" or "Revoke" or "End") ||
+            command.DeferCompletion && choice is not ("Once" or "Run") ||
             command.Selected is not { Length: <= 200 } || command.Selected.Any(s => s == null) ||
             (choice == "End") != (command.Selected.Length == 0) ||
             command.Selected.DistinctBy(s => s.RequestId).Count() != command.Selected.Length)
@@ -49,6 +50,7 @@ public sealed partial class GatewayStore
 
         foreach (var wait in selected)
         {
+            if (choice == "Resume" && wait.Outstanding != null) throw new SettingsConflict("read_unresolved");
             var valid = choice switch
             {
                 "Resume" => wait.Current.State is "Expired" or "Elapsed",
@@ -86,11 +88,26 @@ public sealed partial class GatewayStore
         }
         else if (choice is "Deny" or "Revoke")
         {
-            var affected = waits.Where(w => selected.Contains(w) || choice == "Revoke" &&
-                w.Current.Choice == "Covered" && selected.Any(s => s.Current.Id == w.Current.Source));
+            var affected = waits.Where(w => selected.Contains(w) ||
+                choice == "Revoke" && selected.Any(s => s.Revokes(w)));
             foreach (var wait in affected)
+            {
+                // The Run event is both an intent and the grant for other targets.
+                // Fence its own read without withdrawing unrelated coverage.
+                if (wait.ActiveRunGrant && !selected.Contains(wait))
+                {
+                    if (wait.Outstanding != null)
+                        await Execute(db, """
+                            INSERT INTO access.read_isolations(intent_id,reason) VALUES ($1,'grant_inactive')
+                            ON CONFLICT DO NOTHING
+                            """, wait.Current.Id);
+                    else if (wait.Dispatch == null)
+                        await Disposition(db, wait.Current.Id, wait.Id, "Deny", "grant_inactive", null, null);
+                    continue;
+                }
                 await Append(db, wait.Id, choice == "Deny" ? "Denied" : "Revoked", choice, now, key,
                     source: wait.Current.Id);
+            }
         }
         else
         {
@@ -122,9 +139,10 @@ public sealed partial class GatewayStore
         var receipt = new PermissionReceipt(key, command.RunId, choice,
             selected.Select(w => w.Id).ToArray(), intents.ToArray());
         await Execute(db, """
-            INSERT INTO access.permission_commands (installation,actor,id,fingerprint,receipt)
-            VALUES ($1,$2,$3,$4,$5::jsonb)
-            """, fixture.Id, actor, key, fingerprint, JsonSerializer.Serialize(receipt));
+            INSERT INTO access.permission_commands (installation,actor,id,fingerprint,receipt,defer_completion)
+            VALUES ($1,$2,$3,$4,$5::jsonb,$6)
+            """, fixture.Id, actor, key, fingerprint, JsonSerializer.Serialize(receipt), command.DeferCompletion);
+        if (choice is "End" or "Revoke") await DispatchGate.IsolateInactive(db);
         await tx.CommitAsync();
         return receipt;
     }

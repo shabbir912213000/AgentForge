@@ -102,6 +102,7 @@ public partial class DatabaseTests
         Assert.NotNull(active);
         await VerifySettings(service, active.Actor);
         await VerifyPermissions(service, active);
+        await VerifyControls(service, active);
         Assert.Equal((await db.Commands.AsNoTracking().SingleAsync()).Actor, active.Actor.ToString("D"));
         Assert.Null(await store.Lookup(token, "http://127.0.0.1:15080", default));
 

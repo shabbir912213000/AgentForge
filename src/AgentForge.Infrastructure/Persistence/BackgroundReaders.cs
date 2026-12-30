@@ -13,6 +13,12 @@ public sealed class BackgroundReaders(Fixture fixture, ReaderDefinitions definit
         await using var db = new NpgsqlConnection(fixture.Connection);
         await db.OpenAsync();
         await using var tx = await db.BeginTransactionAsync();
+        await using var gate = new NpgsqlCommand(
+            "SELECT id FROM projects.connections WHERE installation=$1 FOR UPDATE", db);
+        gate.Parameters.AddWithValue(fixture.Id);
+        if (await gate.ExecuteScalarAsync() == null) throw new InvalidOperationException("Missing connection.");
+        if (await Lookup(db, attempt) == identity) return identity;
+        (await DispatchGate.Load(db, fixture.Id)).RequireAssignment(project, reader);
         await using var record = new NpgsqlCommand("""
             INSERT INTO access.background_runs VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING
             """, db);

@@ -50,8 +50,8 @@ export function Inbox({ api, proof }: Props) {
       <p><a href="?settings=storefront">Simulate a read</a> with a reader set to Ask.</p>
     </section>}
     {data.groups.map(group => <Batch key={group.runId + data.revision} group={group} duration={duration}
-      busy={submit.isPending} decide={(choice, items) => submit.mutate({
-        choice, runId: group.runId, expectedRevision: data.revision,
+      busy={submit.isPending} decide={(choice, items, deferCompletion = false) => submit.mutate({
+        choice, deferCompletion, runId: group.runId, expectedRevision: data.revision,
         selected: items.map(item => ({ requestId: item.id, expectedEvent: item.current.id })),
       })} />)}
   </div>
@@ -75,9 +75,10 @@ function RunScope({ selected, project }: { selected: Item[], project: string }) 
 }
 
 function Batch({ group, duration, busy, decide }: {
-  group: Group, duration: string, busy: boolean, decide: (choice: string, items: Item[]) => void
+  group: Group, duration: string, busy: boolean, decide: (choice: string, items: Item[], deferCompletion?: boolean) => void
 }) {
   const [selection, select] = useState<string[]>([])
+  const [defer, setDefer] = useState(false)
   const actionable = !group.ended && !group.stale
   const pending = group.requests.filter(r => r.current.state === 'Pending' && actionable)
   const selected = pending.filter(r => selection.includes(r.current.id))
@@ -103,8 +104,10 @@ function Batch({ group, duration, busy, decide }: {
         const event = item.current
         const name = item.operation + ' · ' + item.resourceName
         const receipt = item.dispatch
+        const unresolved = receipt?.outcome === 'Active' || receipt?.outcome === 'Isolated'
         const active = actionable && event.state === 'Granted'
         const timeout = ['Expired', 'Elapsed'].includes(event.state)
+        const revocable = active && (event.choice === 'Run' || !receipt || receipt.outcome === 'Active')
         return <li key={item.id}>
           <div className="row">
             {pending.includes(item) ? <label>
@@ -123,10 +126,15 @@ function Batch({ group, duration, busy, decide }: {
             {pending.includes(item) && item.currentPolicy === 'Allow' && ' This read still requires a decision.'}
             {' '}{item.impact}</p>
           {event.state === 'Pending' && <time dateTime={item.deadline}>Automatic denial at {date(item.deadline)}</time>}
-          {timeout && <p>Time expired. Access denied. A new approval permits this unchanged operation once for {duration}.</p>}
-          {timeout && actionable && <button onClick={() => decide('Resume', [item])}>Approve and resume</button>}
-          {active && !receipt && <p>Waiting to dispatch{event.until ? ' until ' + date(event.until) : ''}.</p>}
-          {active && (event.choice === 'Run' || !receipt) &&
+          {timeout && !unresolved && <p>Time expired. Access denied. A new approval permits this unchanged operation once for {duration}.</p>}
+          {timeout && actionable && !unresolved && <button onClick={() => decide('Resume', [item])}>Approve and resume</button>}
+          {unresolved && <p>Outcome unresolved. {timeout && 'The grant expired. '}
+            Return the simulated result in <a href="?operations">Operations</a>
+            {timeout && actionable && ' before approving another read'}.</p>}
+          {active && (!receipt || receipt.outcome === 'Active') && <p>{event.until && 'Grant expires ' + date(event.until) + '. '}
+            <a href="?operations">Inspect dispatch and active reads</a></p>}
+          {revocable && event.choice === 'Covered' && <p>Revoking stops all reads of this resource under the same run grant.</p>}
+          {revocable &&
             <button className="secondary" onClick={() => decide('Revoke', [item])}>
               {event.choice === 'Run' ? 'Revoke run grant' : 'Revoke grant'}
             </button>}
@@ -152,9 +160,13 @@ function Batch({ group, duration, busy, decide }: {
         <p>Allow for this run covers pending and future reads and searches until the run ends.</p>
         <RunScope selected={selected} project={group.projectId} />
         {canSave && <p>Always allow saves Allow for this reader and these actions across {group.projectId} in future runs.</p>}
-        <button onClick={() => decide('Once', selected)}>Allow once</button>
-        <button onClick={() => decide('Run', selected)}>Allow for this run</button>
-        {canSave && <button onClick={() => decide('Always', selected)}>Always allow</button>}
+        <label><input type="checkbox" checked={defer} onChange={e => setDefer(e.target.checked)} />
+          Simulate a delayed response for Allow once or Allow for this run
+        </label>
+        {defer && <p>Each dispatched read reserves a slot. Return the result in Operations or revoke access here.</p>}
+        <button onClick={() => decide('Once', selected, defer)}>Allow once</button>
+        <button onClick={() => decide('Run', selected, defer)}>Allow for this run</button>
+        {canSave && <button disabled={defer} onClick={() => decide('Always', selected)}>Always allow</button>}
         <button className="deny" onClick={() => decide('Deny', selected)}>Deny</button>
       </div>}
       {!group.ended && <button className="secondary" onClick={() => decide('End', [])}>End simulation</button>}

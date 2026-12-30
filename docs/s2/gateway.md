@@ -4,6 +4,8 @@
 
 The signed-in operator can test saved permissions against fictional data. No provider, MCP server, worker or model participates. The simulation has no write capabilities. An Ask records a pending request in [Inbox](permissions.md) and waits for an operator decision.
 
+Check [Operations](controls.md) for dispatch pauses or an emergency hold before starting. A matching pause prevents a new simulation. An emergency hold also blocks new reads in a running simulation.
+
 ## Operator walkthrough
 
 1. Follow [setup](project-settings.md#set-up-the-fictional-connection). For an upgrade stop the applications, rebuild, run `infra` and `migrate`, then restart. Save a fictional credential, test Storefront and keep the seed mappings.

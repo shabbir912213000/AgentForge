@@ -24,6 +24,15 @@ static class Gateway
     {
         var gateway = api.MapGroup("/administration/gateway").RequireAuthorization();
         Permissions.Map(gateway);
+        gateway.MapGet("/controls", (string? preview, bool? summary, GatewayStore store, HttpContext ctx) =>
+            Administration.Reply(ctx, actor => store.Controls(actor, preview, summary == true)))
+            .Produces<ControlSnapshot>().ProducesProblem(400).ProducesProblem(401).ProducesProblem(403)
+            .ProducesProblem(409).ProducesProblem(503);
+        gateway.MapPost("/controls", (ControlCommand body, GatewayStore store, HttpContext ctx,
+            [FromHeader(Name = ConsoleAccess.Header)] string proof, [FromHeader(Name = "Idempotency-Key")] Guid key) =>
+            Administration.Reply(ctx, actor => store.Control(actor, key, body)))
+            .Produces<ControlReceipt>().ProducesProblem(400).ProducesProblem(401).ProducesProblem(403)
+            .ProducesProblem(409).ProducesProblem(503);
         gateway.MapPost("/simulations", (StartSimulation body, GatewayStore store, HttpContext ctx,
             [FromHeader(Name = ConsoleAccess.Header)] string proof, [FromHeader(Name = "Idempotency-Key")] Guid key) =>
             Administration.Reply(ctx, _ => store.Start(ctx.Features.Get<OperatorSession>()!, key, body)))

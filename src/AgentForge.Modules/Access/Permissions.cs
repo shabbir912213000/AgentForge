@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace AgentForge.Modules.Access;
 
 public sealed record PermissionLimits(TimeSpan Pending, TimeSpan Once)
@@ -25,7 +27,8 @@ public sealed record ReadGrant(Guid RunId, string Project, string Reader, string
 
 public sealed record PermissionSelection(Guid RequestId, Guid ExpectedEvent);
 public sealed record PermissionCommand(Guid RunId, string ExpectedRevision, string Choice,
-    PermissionSelection[] Selected);
+    PermissionSelection[] Selected,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool DeferCompletion = false);
 public sealed record PermissionReceipt(Guid CommandId, Guid RunId, string Choice, Guid[] SelectedRequestIds,
     Guid[] Intents);
 public sealed record DispatchReceipt(Guid IntentId, Guid RequestId, string Outcome, string Reason,

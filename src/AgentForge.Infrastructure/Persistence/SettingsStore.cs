@@ -88,6 +88,8 @@ public sealed class SettingsStore(Fixture fixture, ReaderDefinitions definitions
     public Task<SettingsReceipt> Check(Guid actor, Guid key, string project, ProjectScope scope) =>
         Commit(actor, key, "operator-check", project, scope, scope, async (db, snapshot, selected) =>
         {
+            if ((await DispatchGate.Load(db, fixture.Id)).Emergency)
+                throw new SettingsConflict("emergency_hold");
             if (snapshot.CredentialReference is not Guid reference ||
                 !await credentials.Check(db, snapshot.ConnectionId, reference, selected.TrackerScope))
                 throw new SettingsConflict("connection_unavailable");
@@ -129,6 +131,9 @@ public sealed class SettingsStore(Fixture fixture, ReaderDefinitions definitions
             """, db);
         increment.Parameters.AddWithValue(fixture.Id);
         var revision = Revision((int)(await increment.ExecuteScalarAsync())!);
+        // A settings edit invalidates the shared simulation revision. Revoke
+        // access to staged fragments before the new revision becomes visible.
+        await DispatchGate.IsolateStale(db, revision);
         await Execute(db, """
             INSERT INTO access.settings_audit (installation,actor,operation,request_id,project,fingerprint,revision)
             VALUES ($1,$2,$3,$4,$5,$6,$7)
