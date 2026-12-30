@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from '@tanstack/react-query'
 import createClient from 'openapi-fetch'
 import type { paths, components } from './api'
@@ -10,7 +10,52 @@ const api = createClient<paths>()
 const client = new QueryClient()
 type Snapshot = components['schemas']['Snapshot']
 
-function useRunConsole() {
+function leaveConsole() {
+  document.body.hidden = true
+  client.clear()
+  const receipt = new URLSearchParams(location.search).get('receipt')
+  location.replace('/sign-in' + (receipt && /^[a-f\d-]{36}$/i.test(receipt) ? '?receipt=' + receipt : ''))
+}
+
+api.use({
+  onResponse({ response }) {
+    if (response.status === 401) leaveConsole()
+  },
+})
+
+function Session() {
+  const session = useQuery({
+    queryKey: ['session'],
+    refetchInterval: 10000,
+    retry: false,
+    queryFn: async () => {
+      const result = await api.GET('/api/v1/session')
+      if (!result.data) throw new Error('Session unavailable')
+      return result.data
+    },
+  })
+  const expiresAt = session.data?.expiresAt
+  useEffect(() => {
+    if (!expiresAt) return
+    const delay = Math.min(Date.parse(expiresAt) - Date.now(), 2147483647)
+    const timeout = window.setTimeout(leaveConsole, delay)
+    const channel = new BroadcastChannel('operator')
+    channel.onmessage = leaveConsole
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) location.reload()
+    }
+    window.addEventListener('pageshow', onShow)
+    return () => {
+      window.clearTimeout(timeout)
+      channel.close()
+      window.removeEventListener('pageshow', onShow)
+    }
+  }, [expiresAt])
+  if (session.isError) return <main><p role="alert">Session unavailable. <a href="">Reload to check again</a></p></main>
+  return session.data ? <Console proof={session.data.requestToken} /> : <main>Checking session…</main>
+}
+
+function useRunConsole(proof: string) {
   const [receipt, setReceipt] = useState(new URLSearchParams(location.search).get('receipt'))
   const installation = useQuery({
     queryKey: ['installation'],
@@ -37,7 +82,7 @@ function useRunConsole() {
   const command = useMutation({
     mutationFn: async (wait?: Snapshot) => {
       const scope = active!.id + (wait ? '/' + wait.id + '/' + wait.revision : '/start')
-      const header = { 'Idempotency-Key': intentKey(localStorage, scope), 'X-AgentForge': 'fictional' }
+      const header = { 'Idempotency-Key': intentKey(localStorage, scope), 'X-AgentForge': proof }
       const result = wait
         ? await api.POST('/api/v1/runs/{id}/resume', {
             params: { header, path: { id: wait.id } }, body: { expectedRevision: wait.revision },
@@ -56,14 +101,26 @@ function useRunConsole() {
   return { active, last, run, receipt, command, installation, resumeRecorded }
 }
 
-function Console() {
-  const { active, last, run, receipt, command, installation, resumeRecorded } = useRunConsole()
+function Console({ proof }: { proof: string }) {
+  const { active, last, run, receipt, command, installation, resumeRecorded } = useRunConsole(proof)
+  const signOut = useMutation({
+    mutationFn: async () => {
+      const result = await api.DELETE('/api/v1/session', { params: { header: { 'X-AgentForge': proof } } })
+      if (!result.response.ok) throw new Error('Sign-out failed')
+      const channel = new BroadcastChannel('operator')
+      channel.postMessage('signed-out')
+      channel.close()
+      leaveConsole()
+    },
+  })
   const data = run.data
   const pending = data?.history.some(h => h.disposition === 'Pending')
   return <>
     <header><div><strong><span aria-hidden="true">◆</span> AgentForge</strong>
-      <span>Fictional installation · {active?.profile ?? 'Connecting'}</span></div></header>
+      <span>Fictional installation · {active?.profile ?? 'Connecting'}</span>
+      <button disabled={signOut.isPending} onClick={() => signOut.mutate()}>Sign out</button></div></header>
     <main id="run">
+      {signOut.isError && <p role="alert">Sign-out unconfirmed. Reload and try again.</p>}
       <nav><a href="./">Runs</a> / {receipt ? 'Run details' : 'New run'}</nav>
       <section>
         <div className="row">
@@ -107,5 +164,5 @@ function History({ run }: { run: Snapshot }) {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <QueryClientProvider client={client}><Console /></QueryClientProvider>,
+  <QueryClientProvider client={client}><Session /></QueryClientProvider>,
 )

@@ -6,6 +6,7 @@ $env:AF_DISPOSABLE = [Guid]::NewGuid().ToString('N')
 try {
     pwsh -NoProfile -File deploy/fixture.ps1 build
     pwsh -NoProfile -File tests/startup.ps1
+    pwsh -NoProfile -File tests/container.ps1
     pwsh -NoProfile -File deploy/fixture.ps1 stop
     pwsh -NoProfile -File tests/maintenance.ps1
     $suite = [Diagnostics.Stopwatch]::StartNew()

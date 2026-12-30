@@ -5,10 +5,10 @@ namespace AgentForge.Modules.Runs;
 
 public interface ICommandStore
 {
-    Task<Submission> Submit(SubmissionIntent intent);
+    Task<Submission> Submit(Guid actor, SubmissionIntent intent);
 }
 
-public sealed class RunCommands(ICommandStore store)
+public sealed class RunCommands(ICommandStore store, Guid actor)
 {
     public Task<Submission> Start(string key, StartRequest request)
     {
@@ -16,11 +16,11 @@ public sealed class RunCommands(ICommandStore store)
             request.Label.Length > 80 || request.Label.Any(char.IsControl))
             return Invalid();
 
-        return store.Submit(new StartIntent(key, request.Label));
+        return store.Submit(actor, new StartIntent(key, request.Label));
     }
 
     public Task<Submission> Resume(string key, Guid runId, ResumeRequest request) =>
-        ValidKey(key) ? store.Submit(new ResumeIntent(key, runId, request.ExpectedRevision)) : Invalid();
+        ValidKey(key) ? store.Submit(actor, new ResumeIntent(key, runId, request.ExpectedRevision)) : Invalid();
 
     static Task<Submission> Invalid() => Task.FromResult(new Submission(null, "invalid_request"));
 

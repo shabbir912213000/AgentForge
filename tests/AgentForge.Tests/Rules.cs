@@ -1,5 +1,6 @@
 using AgentForge.Infrastructure.Persistence;
 using AgentForge.Infrastructure.Temporal;
+using AgentForge.Modules.Access;
 using AgentForge.Modules.Runs;
 using Temporalio.Activities;
 using Temporalio.Workflows;
@@ -10,6 +11,18 @@ namespace AgentForge.Tests;
 
 public class Rules
 {
+    [Fact]
+    public void Local_session_policy_has_bounded_configurable_lifetimes()
+    {
+        Assert.Equal(new LocalSessions(TimeSpan.FromMinutes(5), TimeSpan.FromHours(12)), LocalSessions.Configure(null, null));
+        Assert.Equal(new LocalSessions(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(7)), LocalSessions.Configure("3", "7"));
+        foreach (var invalid in new[] { "-1", "0", "2592001", "12h", " " })
+        {
+            Assert.Throws<InvalidOperationException>(() => LocalSessions.Configure(invalid, null));
+            Assert.Throws<InvalidOperationException>(() => LocalSessions.Configure(null, invalid));
+        }
+    }
+
     [Fact]
     public void Decisions_survive_replay_and_supersede_obsolete_commands()
     {

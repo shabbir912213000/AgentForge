@@ -7,6 +7,7 @@ header div, .row { display: flex; justify-content: space-between; align-items: c
 header strong { font-size: 20px; letter-spacing: -.6px; }
 header strong span { color: #72dec8; }
 header div > span { font-size: 14px; color: #daebff; }
+header button { padding: 5px 12px; margin: 0; background: transparent; border: 1px solid #7c92af; font-size: 14px; }
 nav { margin: 40px 0 20px; }
 section { background: white; padding: clamp(16px, 4vw, 36px); border: 1px solid #dce2eb; border-radius: 12px; margin-bottom: 20px; }
 h1 { font-size: 30px; letter-spacing: -1px; }

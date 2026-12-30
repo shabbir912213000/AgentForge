@@ -1,4 +1,5 @@
 using AgentForge.Infrastructure.Persistence;
+using AgentForge.Modules.Access;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -12,6 +13,8 @@ public sealed record Fixture(Guid Id, string Profile, string Connection, string 
     public override string ToString() => $"Fictional installation {Id} ({Profile})";
     public string Queue => $"fictional-{Id:N}";
     public static readonly ActivitySource Trace = new("AgentForge");
+    public static LocalSessions SessionPolicy() => LocalSessions.Configure(
+        Environment.GetEnvironmentVariable("AF_CODE_SECONDS"), Environment.GetEnvironmentVariable("AF_SESSION_SECONDS"));
     public static string Required(string name) =>
         Environment.GetEnvironmentVariable(name) is { Length: > 0 } value
             ? value : throw new InvalidOperationException($"Missing {name}");
@@ -66,8 +69,6 @@ public sealed record Fixture(Guid Id, string Profile, string Connection, string 
         services.AddSingleton(TimeProvider.System);
         services.AddDbContext<RunDatabase>(o => o.UseNpgsql(Connection));
         services.AddScoped<RunStore>();
-        services.AddScoped<Modules.Runs.ICommandStore>(s => s.GetRequiredService<RunStore>());
-        services.AddScoped<Modules.Runs.RunCommands>();
         // ASP.NET can supply an unsampled parent even on loopback. S1 must retain
         // each locally generated command span regardless of incoming trace flags.
         services.AddOpenTelemetry().WithTracing(b => b.AddSource(Trace.Name)
@@ -111,7 +112,7 @@ public static class Maintenance
         if (await db.Runs.AnyAsync(r => r.Stage == Modules.Runs.Stage.Queued || r.Stage == Modules.Runs.Stage.Waiting) ||
             await db.Commands.AnyAsync(c => c.Installation != expected))
             throw new InvalidOperationException("Unfinished runs or foreign commands prevent fixture reset");
-        await db.Database.ExecuteSqlRawAsync("TRUNCATE runs.\"Commands\", runs.\"Runs\"");
+        await db.Database.ExecuteSqlRawAsync("TRUNCATE runs.\"Commands\", runs.\"Runs\", access.sessions, access.codes");
         await tx.CommitAsync();
     }
 
@@ -119,12 +120,21 @@ public static class Maintenance
     {
         try
         {
-            if (args is not (["preflight"] or ["migrate"] or ["reset", "--fictional"]))
+            if (args is not (["preflight"] or ["migrate"] or ["reset", "--fictional"] or ["sign-in"] or ["sign-out-all"]))
                 throw new InvalidOperationException("Unknown command");
             if (!Directory.Exists(Fixture.Required("AF_MOUNT")))
                 throw new InvalidOperationException("Missing mount");
             var fixture = await Fixture.LoadAsync(admin: true);
-            if (args[0] != "preflight")
+            if (args[0] is "sign-in" or "sign-out-all")
+            {
+                // Shared with running services, exclusive against migration and reset.
+                await using var lease = await fixture.AcquireApi();
+                if (args[0] == "sign-in")
+                    Console.WriteLine(await HostOperator.IssueCode(lease, fixture.Id, Fixture.SessionPolicy()));
+                else
+                    await HostOperator.RevokeAll(lease, fixture.Id);
+            }
+            else if (args[0] != "preflight")
             {
                 await using var lease = await fixture.AcquireMaintenance();
                 await using var db = new RunDatabase(new DbContextOptionsBuilder<RunDatabase>().UseNpgsql(lease).Options);
@@ -132,6 +142,7 @@ public static class Maintenance
                 {
                     var pending = (await db.Database.GetPendingMigrationsAsync()).ToArray();
                     await db.Database.MigrateAsync();
+                    await HostOperator.Enroll(lease, fixture.Id);
                     Console.WriteLine($"Migrations applied: {pending.Length}");
                 }
                 else

@@ -7,6 +7,7 @@ using System.Text.Json.Serialization;
 using AgentForge.Infrastructure;
 using AgentForge.Infrastructure.Temporal;
 using AgentForge.Modules.Runs;
+using Google.Protobuf;
 using Npgsql;
 using Temporalio.Client;
 using Temporalio.Exceptions;
@@ -16,9 +17,9 @@ using Xunit.Abstractions;
 
 namespace AgentForge.Tests;
 
-public sealed class Recovery(ITestOutputHelper output) : IDisposable
+public sealed partial class Recovery(ITestOutputHelper output) : IDisposable
 {
-    readonly HttpClient api = new() { BaseAddress = new("http://127.0.0.1:5080/") };
+    readonly HttpClient api = Client();
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() }
@@ -41,28 +42,35 @@ public sealed class Recovery(ITestOutputHelper output) : IDisposable
         }
         var startup = Stopwatch.StartNew();
         if (profile == "compose") await Docker("up -d --no-deps api");
-        else server = Launch("Api");
-
-        await Until(async () =>
+        else
         {
-            try
-            {
-                var data = await api.GetFromJsonAsync<JsonObject>("api/v1/installation");
-                return data?["profile"]?.ToString() == profile && data["id"]!.ToString() == fixture.Id.ToString();
-            }
-            catch (HttpRequestException) { return false; }
-        });
+            const int sessionSeconds = 4;
+            server = Launch("Api", sessionSeconds: sessionSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            await WaitForApi();
+            await CheckExpiry(TimeSpan.FromSeconds(sessionSeconds));
+            server.Kill();
+            await server.WaitForExitAsync().WaitAsync(Limit);
+            server.Dispose();
+            server = Launch("Api");
+        }
+        await WaitForApi();
+        await CheckSessions();
+        await SignIn(api);
+        var data = await Get<JsonObject>("api/v1/installation");
+        Assert.Equal(profile, data["profile"]!.ToString());
+        Assert.Equal(fixture.Id.ToString(), data["id"]!.ToString());
         output.WriteLine($"API ready {startup.Elapsed.TotalSeconds:F2}s");
         var contract = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(root, "contracts/v1.json")));
         Assert.True(JsonNode.DeepEquals(contract, await api.GetFromJsonAsync<JsonNode>("openapi/v1.json")), "Regenerate OpenAPI");
 
         var temporal = await TemporalClient.ConnectAsync(new(fixture.Temporal));
-        api.DefaultRequestHeaders.Add("X-AgentForge", "fictional");
         await CheckUncertainStart(temporal, expire: true);
         await CheckUncertainStart(temporal, expire: false);
         await RecoverDecision(temporal, fixture);
         await Browser(fixture);
         if (profile == "compose") await CheckTelemetry(temporal);
+        using var signOut = await api.DeleteAsync("api/v1/session");
+        Assert.Equal(HttpStatusCode.NoContent, signOut.StatusCode);
     }
 
     async Task RecoverDecision(ITemporalClient temporal, Fixture fixture)
@@ -70,14 +78,17 @@ public sealed class Recovery(ITestOutputHelper output) : IDisposable
         var key = Guid.NewGuid().ToString("N");
         var body = new StartRequest("Fixture " + key);
         const string start = "api/v1/runs";
+        var proof = api.DefaultRequestHeaders.GetValues("X-AgentForge").Single();
         api.DefaultRequestHeaders.Remove("X-AgentForge");
         using var forbidden = await Send(start, key, body);
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
-        api.DefaultRequestHeaders.Add("X-AgentForge", "fictional");
+        api.DefaultRequestHeaders.Add("X-AgentForge", proof);
+        api.DefaultRequestHeaders.Remove("Origin");
         api.DefaultRequestHeaders.Add("Origin", "http://example.invalid");
         using var foreign = await Send(start, key, body);
         Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
         api.DefaultRequestHeaders.Remove("Origin");
+        api.DefaultRequestHeaders.Add("Origin", Origin);
         var replies = await Task.WhenAll(Post(start, key, body), Post(start, key, body));
         Assert.Equal(replies[0], replies[1]);
         var first = replies[0];
@@ -124,6 +135,9 @@ public sealed class Recovery(ITestOutputHelper output) : IDisposable
         var handle = temporal.GetWorkflowHandle<FictionalWorkflow>(workflowId);
         await handle.GetResultAsync().WaitAsync(Limit);
         var history = await handle.FetchHistoryAsync();
+        Assert.False(history.Events.Any(e => secrets.Any(value =>
+            e.ToByteArray().AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(value)) >= 0)),
+            "Session material in workflow history");
         var scheduled = history.Events.Select(e => e.ActivityTaskScheduledEventAttributes)
             .Where(activity => activity != null).ToArray();
         Assert.Equal(2, scheduled.Length);
@@ -249,11 +263,12 @@ public sealed class Recovery(ITestOutputHelper output) : IDisposable
         }
     }
 
-    Process Launch(string name, string fault = "", bool expectedFailure = false)
+    Process Launch(string name, string fault = "", bool expectedFailure = false, string sessionSeconds = "43200")
     {
         var info = new ProcessStartInfo("dotnet", $"src/AgentForge.{name}/bin/Debug/net10.0/AgentForge.{name}.dll")
         { WorkingDirectory = root, UseShellExecute = false, RedirectStandardError = expectedFailure, CreateNoWindow = true };
         info.Environment["AF_FAULT"] = fault;
+        info.Environment["AF_SESSION_SECONDS"] = sessionSeconds;
         return Process.Start(info)!;
     }
 
@@ -315,7 +330,7 @@ public sealed class Recovery(ITestOutputHelper output) : IDisposable
         var logs = await Docker("logs --no-color api worker");
         // Do not print captured logs or the secret itself if this assertion ever fails.
         var forbidden = new[] { key, "TraceCanary", Fixture.Required("AF_SERVICE") };
-        Assert.False(forbidden.Any(value => logs.Contains(value, StringComparison.Ordinal)), "Sensitive value in logs");
+        Assert.False(forbidden.Concat(secrets).Any(value => logs.Contains(value, StringComparison.Ordinal)), "Sensitive value in logs");
         foreach (var name in new[] { "api.accepted", "outbox.deliver", "temporal.dispatch", "worker.apply" })
             Assert.True(logs.Contains($"{name} Run {start.RunId} Operation {start.OperationId}", StringComparison.Ordinal),
                 $"Missing correlated {name} event");

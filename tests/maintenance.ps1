@@ -14,6 +14,10 @@ if ($LASTEXITCODE -ne 1 -or "$diagnostic" -notmatch 'Missing AF_OWNER') { throw 
 $env:AF_SERVICE = 'service-only'
 $diagnostic = dotnet $api migrate 2>&1
 if ($LASTEXITCODE -ne 1 -or "$diagnostic" -notmatch 'Service processes cannot') { throw 'Expected service refusal' }
+foreach ($operation in 'sign-in','sign-out-all') {
+    $diagnostic = dotnet $api $operation 2>&1
+    if ($LASTEXITCODE -ne 1 -or "$diagnostic" -notmatch 'Service processes cannot') { throw 'Expected service refusal' }
+}
 $env:AF_SERVICE = $null
 $env:AF_PROFILE = 'live'
 $diagnostic = dotnet $api preflight 2>&1
@@ -23,4 +27,6 @@ pwsh -NoProfile -File deploy/fixture.ps1 preflight
 pwsh -NoProfile -File deploy/fixture.ps1 migrate
 $second = pwsh -NoProfile -File deploy/fixture.ps1 migrate
 if ("$second" -notmatch 'Migrations applied: 0') { throw 'Migration was not idempotent' }
+pwsh -NoProfile -File deploy/fixture.ps1 sign-in | Out-Null
+pwsh -NoProfile -File deploy/fixture.ps1 sign-out-all | Out-Null
 Write-Host 'Offline diagnostics, service denial, profile guard and repeat migration passed'

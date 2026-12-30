@@ -5,16 +5,15 @@ namespace AgentForge.Infrastructure.Persistence;
 
 public sealed class RunStore(RunDatabase db, Fixture fixture, TimeProvider clock) : ICommandStore
 {
-    const string Actor = "fictional-operator";
-
-    public async Task<Submission> Submit(SubmissionIntent intent)
+    public async Task<Submission> Submit(Guid actor, SubmissionIntent intent)
     {
+        var actorId = actor.ToString("D");
         await using var tx = await db.Database.BeginTransactionAsync();
         // Serialize even the first use of a key, before a command row exists.
-        var scope = $"{fixture.Id}/{Actor}/{intent.Action}/{intent.Key}";
+        var scope = $"{fixture.Id}/{actorId}/{intent.Action}/{intent.Key}";
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({scope}, 0))");
         var existing = await db.Commands.AsNoTracking().SingleOrDefaultAsync(c => c.Installation == fixture.Id &&
-            c.Actor == Actor && c.Action == intent.Action && c.Key == intent.Key);
+            c.Actor == actorId && c.Action == intent.Action && c.Key == intent.Key);
         if (existing != null) return intent.Replay(existing);
 
         Run run;
@@ -39,7 +38,7 @@ public sealed class RunStore(RunDatabase db, Fixture fixture, TimeProvider clock
 
         // PostgreSQL timestamps retain microseconds. Return the exact persisted precision.
         var instant = clock.GetUtcNow();
-        var cmd = intent.Create(fixture.Id, Actor, run.Id, instant.AddTicks(-(instant.Ticks % 10)));
+        var cmd = intent.Create(fixture.Id, actorId, run.Id, instant.AddTicks(-(instant.Ticks % 10)));
         cmd.ExecutionId = execution;
         db.Commands.Add(cmd);
         await db.SaveChangesAsync();

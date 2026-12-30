@@ -1,8 +1,25 @@
 import { test, expect } from '@playwright/test'
 import { existsSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 
 test('a dropped start response and a reload preserve the receipt and wait', async ({ page }) => {
+  const urls: string[] = []
+  page.on('request', request => urls.push(request.url()))
   await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Sign in to AgentForge' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start run' })).toHaveCount(0)
+  const code = execFileSync('pwsh', ['-NoProfile', '-File', 'deploy/fixture.ps1', 'sign-in'], {
+    cwd: process.env.TEST_ROOT,
+    encoding: 'utf8',
+  }).split(/\r?\n/)[0]
+  const input = page.getByLabel('Sign-in code')
+  await input.fill('invalid')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('alert')).toContainText('Code invalid or expired')
+  await expect(input).toHaveValue('')
+  // Keep the code out of Playwright action names and failure traces.
+  await input.evaluate((field: HTMLInputElement, value) => { field.value = value }, code)
+  await page.getByRole('button', { name: 'Sign in' }).click()
   const keys: string[] = []
   await page.route('**/api/v1/runs', async route => {
     keys.push(route.request().headers()['idempotency-key'])
@@ -15,6 +32,10 @@ test('a dropped start response and a reload preserve the receipt and wait', asyn
   })
   const start = page.getByRole('button', { name: 'Start run' })
   await expect(start).toBeEnabled()
+  const cookie = (await page.context().cookies()).find(item => item.name === 'AgentForge.Session')
+  expect(cookie?.httpOnly).toBe(true)
+  expect(cookie?.sameSite).toBe('Strict')
+  expect(await page.evaluate(() => document.cookie.includes('AgentForge.Session'))).toBe(false)
   await start.focus()
   await expect(start).toBeFocused()
   await page.keyboard.press('Enter')
@@ -45,4 +66,14 @@ test('a dropped start response and a reload preserve the receipt and wait', asyn
   await expect(page.getByText('Start · Applied')).toHaveCount(1)
   await expect(page.getByText('Resume · Applied')).toHaveCount(1)
   await expect(page.getByRole('listitem')).toHaveCount(2)
+  const assets = urls.filter(url => new URL(url).pathname.startsWith('/assets/'))
+  expect(assets.length).toBeGreaterThan(0)
+  const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, history.state]))
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page.getByLabel('Sign-in code')).toBeVisible()
+  expect((await page.request.get(assets[0])).status()).toBe(401)
+  await page.goto(saved)
+  await expect(page.getByLabel('Sign-in code')).toBeVisible()
+  await expect(page.getByText('Outcome history')).toHaveCount(0)
+  expect([code, cookie!.value].some(secret => [stored, ...urls].some(value => value.includes(secret)))).toBe(false)
 })

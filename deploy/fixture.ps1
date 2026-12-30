@@ -1,19 +1,48 @@
 # Run from the repository root with PowerShell 7.
-param([ValidateSet('infra','preflight','migrate','reset','api','worker','full','stop','down','build')]$Action)
+param([ValidateSet('infra','preflight','migrate','reset','api','worker','full','stop','down','build','sign-in','sign-out-all')]$Action)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 . ./deploy/profile.ps1
+if ($env:AF_SERVICE -and $Action -in 'sign-in','sign-out-all','migrate','reset','preflight') {
+    throw 'Service processes cannot administer the host'
+}
+
+function Protect-FixtureFile([string]$Path) {
+    # Restrict a new file before writing credentials. Upgrade existing S1 files
+    # when preparing the installation. Do not adopt another Windows user's file.
+    if (!(Test-Path -LiteralPath $Path)) { New-Item -ItemType File -Path $Path | Out-Null }
+    if ((Get-Item -LiteralPath $Path -Force).LinkType) { throw 'Expected a regular fixture file' }
+    if (!$IsWindows) { chmod 600 $Path; return }
+    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
+    $item = Get-Item -LiteralPath $Path -Force
+    $acl = [IO.FileSystemAclExtensions]::GetAccessControl($item)
+    if ($acl.GetOwner([Security.Principal.SecurityIdentifier]) -ne $sid) { throw 'Unexpected fixture owner' }
+    $acl.SetAccessRuleProtection($true, $false)
+    foreach ($rule in $acl.GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier])) {
+        $acl.RemoveAccessRuleSpecific($rule)
+    }
+    $acl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid, 'FullControl', 'Allow'))
+    [IO.FileSystemAclExtensions]::SetAccessControl($item, $acl)
+    $protected = [IO.FileSystemAclExtensions]::GetAccessControl($item)
+    $entries = $protected.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
+    if (!$protected.AreAccessRulesProtected -or $entries.Count -ne 1 -or $entries[0].IdentityReference -ne $sid) {
+        throw 'Failed to isolate fixture credentials'
+    }
+}
+
 if ($Action -in 'infra','build' -and !(Test-Path $file)) {
     New-Item -Type Directory -Force $directory | Out-Null
     if (!$IsWindows) { chmod 700 $directory }
+    Protect-FixtureFile $file
     "AF_ID=$(New-Guid)" | Set-Content $file
     foreach ($key in 'OWNER','SERVICE','ENGINE') {
         "AF_$key=$([Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24)))" | Add-Content $file
     }
 }
 if ($Action -in 'infra','build') {
+    Protect-FixtureFile $file
+    Protect-FixtureFile $serviceFile
     Get-Content $file | Where-Object { $_ -match '^AF_(ID|SERVICE)=' } | Set-Content $serviceFile
-    if (!$IsWindows) { chmod 600 $file $serviceFile }
 }
 if ($Action -eq 'build') {
     dotnet publish src/AgentForge.Api -c Release -o .local/publish/api --no-restore -p:UseAppHost=false
@@ -39,7 +68,7 @@ if ($Action -in 'api','worker') { $file = $serviceFile }
 foreach ($line in Get-Content $file) {
     $name,$value = $line.Split('=')
     if ($name -eq 'AF_ID' -or ($name -eq 'AF_SERVICE' -and $Action -in 'api','worker') -or
-        ($name -eq 'AF_OWNER' -and $Action -in 'preflight','migrate','reset')) {
+        ($name -eq 'AF_OWNER' -and $Action -in 'preflight','migrate','reset','sign-in','sign-out-all')) {
         [Environment]::SetEnvironmentVariable($name,$value)
     }
 }

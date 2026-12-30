@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite build --watch",
     "generate": "openapi-typescript ../../contracts/v1.json -o src/api.d.ts",
     "build": "tsc --noEmit && vite build",
     "lint": "eslint src browser *.ts",

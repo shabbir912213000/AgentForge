@@ -45,6 +45,7 @@ services:
       AF_ID: ${AF_ID:?}
       AF_SERVICE: ${AF_SERVICE:?}
       AF_PROFILE: compose
+      AF_SESSION_SECONDS: ${AF_SESSION_SECONDS:-43200}
     ports: ["127.0.0.1:5080:8080"]
   worker:
     profiles: ["full"]
