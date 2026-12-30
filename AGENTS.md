@@ -14,7 +14,8 @@ AgentForge coordinates independent engineering agents across software projects. 
 - Start with responsibilities, handoffs and failure behavior. Discuss one consequential open decision at a time. Recommend a default, explain its cost and identify what it changes. Challenge assumptions when evidence warrants it.
 - Use Markdown under `docs/` unless the project establishes another convention. Start with `docs/architecture/overview.md`. Use Mermaid and chronological examples for workflows. Show the actor, input, output, destination, wait condition and next action.
 - Label proposals, assumptions, accepted decisions and unresolved questions. Record significant decisions and their rationale in ADRs. Link to one authoritative description. Update affected documentation with behavior changes.
-- Preserve agreed choices unless a concrete problem justifies revisiting them. Explain the trade-off before substituting a foundational technology. Keep unresolved choices such as exact readiness criteria, schemas and capacity enforcement open until settled.
+- Preserve agreed choices unless a concrete problem justifies revisiting them. Explain the trade-off before substituting a foundational technology. Keep the [remaining architecture questions](docs/architecture/overview.md#remaining-architecture-questions) open until settled.
+- Read the **Later amendments** list at the top of an ADR before applying it. When a new ADR changes an earlier one, correct the earlier text and add an entry there in the same change.
 
 ## Public documentation
 
@@ -44,24 +45,28 @@ Start the knowledge graph with a project catalog, explicit repository mappings a
 
 - Use Temporal's .NET SDK from the first real workflow. Keep workflow decisions deterministic and perform model calls, commands, file access and external requests in activities. Pass artifact references and small metadata through workflow history.
 - Agents consume accepted, versioned inputs and produce validated results. AgentForge determines eligibility and capacity. Agents never dispatch each other. Manual, scheduled and unattended runs share gates and policies.
-- Enforce stage and global capacity across replicas. Waiting for clarification or approval must release worker capacity. Support cancellation, restart and bounded retries. Deduplicate work and reconcile uncertain external outcomes before retrying.
+- Enforce stage and global capacity across replicas. Waiting for clarification or approval must release worker capacity. Support cancellation, restart and bounded retries. Set an explicit retry policy on every Temporal activity and allow [one attempt for agent work](docs/architecture/decisions/0141-activity-retries.md). Deduplicate work and reconcile uncertain external outcomes before retrying.
 - Record source revisions, evidence, producing run, agent configuration and input references. Preserve superseded results. Prevent late results from replacing newer accepted work. Recheck affected gates when inputs change.
 
 ### Delivery stages
 
-1. **Issue Finder** applies configurable issue tracker filters, initially to assigned tickets. Record selection and exclusion reasons.
-2. **Ticket Readiness** is a separate optional pre-assignment workflow. Cite existing answers and highlight unanswered questions for developers and backlog owners.
-3. **Implementation Analyzer** checks current requirements against relevant evidence. Distinguish missing implementation from unresolved product decisions. Only an accepted, current `Ready` may advance. `NeedsClarification` waits for answers and reanalysis. `Blocked`, incomplete evidence and execution failures cannot authorize implementation.
-4. **Implementer** changes an isolated checkout, runs unit tests and hands off the exact change and evidence. **QA** independently tests that revision in a fresh workspace. Rework requires fresh verification.
-5. **PR Publisher** deterministically publishes the authorized feature branch and draft or regular PR. **Peer Reviewer** independently reviews the actual PR revision. Publishing findings requires separate authorization.
+Only **Issue Finder** and **Implementer** are core delivery agents. All other agents and PR publication are optional. Follow [ADR 0003](docs/architecture/decisions/0003-core-delivery-agents.md) for direct implementation and conditional gates.
 
-The first milestone ends at analysis with read-only integrations. Verify that five discovered tickets can yield three concurrent analyses, two ready results and one clarification wait that survives restart. Keep implementation disabled. Later, verify that with one implementation slot the second ready ticket waits while unrelated QA can proceed.
+1. **Issue Finder** applies configurable issue tracker filters, initially to assigned tickets. Record selection and exclusion reasons.
+2. **Ticket Readiness** handles backlog refinement before ticket assignment. It is optional and disabled by default for ordinary delivery workflows. Cite existing answers and highlight unanswered questions for developers and backlog owners.
+3. **Implementation Analyzer**, when included, prepares assigned tickets for implementation and follows [best-effort readiness](docs/architecture/decisions/0001-best-effort-readiness.md). Distinguish missing implementation from unresolved product decisions. Make and explain low-risk choices, disclosing evidence gaps. Only an accepted, current `ReadyForImplementation` satisfies this gate. `NoImplementationRequired` requires operator confirmation or reassessment under [ADR 0101](docs/architecture/decisions/0101-discovery-and-assessment-contracts.md). `NeedsClarification` waits for answers and reanalysis. `Blocked` and execution failures cannot authorize implementation.
+4. **Implementer** changes an isolated checkout, runs unit tests and hands off the exact change and evidence. **QA** independently tests that revision in a fresh workspace. Rework requires fresh verification.
+5. The [PR Agent](docs/architecture/decisions/0040-unified-pr-agent.md) assesses related PRs and uses deterministic Git operations to publish authorized feature branches, create or update PRs and promote eligible drafts. The [Review Agent](docs/architecture/decisions/0012-delegated-review.md) reviews local changes or the actual published PR revision. Publishing findings requires separate authorization. The [operator resolves persistent disagreements](docs/architecture/decisions/0014-human-arbitration.md).
+
+Keep an accepted `ReadyForImplementation` on **Approval required** before implementation until the [evidence threshold](docs/architecture/decisions/0143-evidence-thresholds.md#379--starting-implementation-after-analysis) is met and the operator selects Automatic. Only [authorized people](docs/architecture/decisions/0135-requirement-authority.md) can settle a requirement.
+
+The first milestone ends at analysis with read-only integrations. Follow its [reduced scope and order](docs/architecture/decisions/0144-first-milestone-scope.md), including the live Analyzer trial right after S1. Verify that five discovered tickets can yield three concurrent analyses, two `ReadyForImplementation` results and one clarification wait that survives restart. Keep implementation disabled. Later, verify that with one implementation slot the second ready ticket waits while unrelated QA can proceed.
 
 ## Access and observability
 
-- Initially keep the single-operator console private to the local machine and isolated from runners. Require an authenticated boundary before remote or multi-user access.
-- Route external operations through the AgentForge Access Gateway. Enforce ASP.NET Core authorization policies for both MCP and native adapters. Deny by default. Scope identity and approvals to the run, action, resource, revision and validity period. Recheck permissions before acting.
-- Keep credentials in trusted connectors and protected secret storage. Restrict sandbox filesystem, process and network access. Use disposable containers or VMs. Treat retrieved tickets, repository content, tool results and model output as untrusted data. Verify provider data policy before sending organizational data.
+- Initially keep the single-operator console private to the local machine and isolated from runners. Require a [signed-in session](docs/architecture/decisions/0140-console-session.md) for every request. Require an authenticated boundary before remote or multi-user access.
+- Route external operations through the AgentForge Access Gateway. Enforce ASP.NET Core authorization policies for both MCP and native adapters. Deny by default. Keep each grant [inside the run's project](docs/architecture/decisions/0136-project-scoped-access.md). Scope identity and approvals to the run, action, resource, revision and validity period. Recheck permissions before acting.
+- Keep credentials in trusted connectors and protected secret storage. Restrict sandbox filesystem, process and network access. Use disposable containers or VMs. Give container engine access only to the [sandbox supervisor](docs/architecture/decisions/0139-sandbox-supervisor.md). Treat retrieved tickets, repository content, tool results and model output as untrusted data under the [threat model](docs/architecture/decisions/0137-untrusted-content.md). Verify provider data policy before sending organizational data.
 - Keep posting, pushing, merging and deployment separately controlled. Disable merge and production deployment by default.
 - Trace runs with OpenTelemetry and structured logs. Record timings, retries, token use and estimated cost. Keep durable access and approval audits separate from diagnostics. Exclude secrets and sensitive payloads from logs and workflow history.
 
