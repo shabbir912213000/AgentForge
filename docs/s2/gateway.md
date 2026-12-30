@@ -2,7 +2,7 @@
 
 [Fixture startup](../fictional-run.md#start-from-a-checkout) · [Project settings](project-settings.md) · [Acceptance criteria](../backlog/foundation.md#s23--authorize-and-audit-a-simulated-read) · [Project boundaries](../architecture/decisions/0136-project-scoped-access.md)
 
-The signed-in operator can test saved permissions against fictional data. No provider, MCP server, worker or model participates. The simulation has no write capabilities. An Ask records the decision and stops. [S2.4](../backlog/foundation.md#s24--decide-an-ask-once-and-resume-the-correct-operation) adds the operator response and resumption.
+The signed-in operator can test saved permissions against fictional data. No provider, MCP server, worker or model participates. The simulation has no write capabilities. An Ask records a pending request in [Inbox](permissions.md) and waits for an operator decision.
 
 ## Operator walkthrough
 

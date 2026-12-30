@@ -35,6 +35,7 @@ export function Gateway({ api, proof, snapshot, scope }: Props) {
   const [repository, choose] = useState(project.mappings[0].repositoryId)
   const [tracker, setTracker] = useState(project.trackerScope)
   const [result, show] = useState<Schema['ReadResult']>()
+  const [attempt, remember] = useState<Schema['ReaderAttempt']>()
   const [pending, wait] = useState(false)
   const [error, report] = useState('')
   const ticket = operation === 'Ticket' || operation === 'TicketSearch'
@@ -44,20 +45,24 @@ export function Gateway({ api, proof, snapshot, scope }: Props) {
     report('')
   }
 
-  async function simulate() {
+  async function simulate(existing?: Schema['ReaderAttempt']) {
     clear()
     wait(true)
     try {
       const header = { 'X-AgentForge': proof }
-      const start = await api.POST('/api/v1/administration/gateway/simulations', {
-        params: { header: { ...header, 'Idempotency-Key': crypto.randomUUID() } },
-        body: { scope, readerId },
-      })
-      if (!start.data) {
-        report(start.error?.detail ?? 'Simulation unavailable. Reload Settings.')
-        return
+      if (!existing) {
+        const start = await api.POST('/api/v1/administration/gateway/simulations', {
+          params: { header: { ...header, 'Idempotency-Key': crypto.randomUUID() } },
+          body: { scope, readerId },
+        })
+        if (!start.data) {
+          report(start.error?.detail ?? 'Simulation unavailable. Reload Settings.')
+          return
+        }
+        existing = start.data.attempt
+        remember(existing)
       }
-      const { runId, attemptId } = start.data.attempt
+      const { runId, attemptId } = existing
       const reply = await api.POST('/api/v1/administration/gateway/reads', {
         params: { header },
         body: { runId, attemptId, projectId: scope.projectId, readerId, operation,
@@ -74,11 +79,11 @@ export function Gateway({ api, proof, snapshot, scope }: Props) {
 
   return <section aria-labelledby="simulator">
     <h2 id="simulator">Simulate a read</h2>
-    <p>Check saved permissions in {project.name} with fictional evidence. Each check starts a new simulation.
-      An Ask stops here without granting access.</p>
+    <p>Check saved permissions in {project.name} with fictional evidence. An Ask waits in Inbox.
+      Choose another operation to group reads in the same simulation.</p>
     <fieldset disabled={pending} onChange={clear}>
       <label className="row">Reader
-        <select value={readerId} onChange={e => reader(e.target.value)}>
+        <select value={readerId} onChange={e => { reader(e.target.value); remember(undefined) }}>
           {project.agents.map(({ definition }) =>
             <option key={definition.id} value={definition.id}>{definition.name}</option>)}
         </select>
@@ -98,11 +103,17 @@ export function Gateway({ api, proof, snapshot, scope }: Props) {
         </select>
       </label>}
       <button type="button" onClick={() => void simulate()}>{pending ? 'Checking…' : 'Check read access'}</button>
+      {attempt && <button type="button" className="secondary" onClick={() => void simulate(attempt)}>
+        Add read to this run
+      </button>}
     </fieldset>
     <div aria-live="polite">
       {error && <p role="alert">{error} <a href="">Reload settings</a></p>}
       {result && <div className="preview">
         <strong>{result.decision.outcome} · {result.decision.route} · Adapter calls {result.decision.adapterCalls}</strong>
+        {result.decision.outcome === 'Ask' && attempt && <p>
+          <a href={'?inbox&runId=' + attempt.runId}>Review this run in Inbox</a>
+        </p>}
         {result.evidence
           ? <p>Evidence at {result.evidence.revision} · {result.evidence.content}</p>
           : <p>{reasons[result.decision.reason] ?? 'Access refused. Reload and review saved permissions.'}</p>}

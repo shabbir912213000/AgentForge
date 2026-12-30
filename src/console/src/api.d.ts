@@ -989,6 +989,227 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/administration/gateway/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    runId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PermissionInbox"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Antiforgery proof from GET /sign-in for code exchange or GET /api/v1/session for signed-in changes. Send the matching cookie and Origin. */
+                    "X-AgentForge": string;
+                    "Idempotency-Key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PermissionCommand"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PermissionReceipt"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/administration/gateway/permissions/{intent}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Antiforgery proof from GET /sign-in for code exchange or GET /api/v1/session for signed-in changes. Send the matching cookie and Origin. */
+                    "X-AgentForge": string;
+                };
+                path: {
+                    intent: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DispatchReceipt"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/administration/gateway/simulations": {
         parameters: {
             query?: never;
@@ -1252,12 +1473,99 @@ export interface components {
             assignee: string;
             status: string;
         };
+        DispatchReceipt: {
+            /** Format: uuid */
+            intentId: string;
+            /** Format: uuid */
+            requestId: string;
+            outcome: string;
+            reason: string;
+            /** Format: uuid */
+            decisionId: null | string;
+            /** Format: uuid */
+            attemptId: null | string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
         /** @enum {unknown} */
         Disposition: "Pending" | "Applied" | "Superseded" | "Rejected";
         Installation: {
             /** Format: uuid */
             id: string;
             profile: string;
+        };
+        PermissionCommand: {
+            /** Format: uuid */
+            runId: string;
+            expectedRevision: string;
+            choice: string;
+            selected: components["schemas"]["PermissionSelection"][];
+        };
+        PermissionEvent: {
+            /** Format: uuid */
+            id: string;
+            state: string;
+            choice: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: date-time */
+            until: null | string;
+            /** Format: uuid */
+            commandId: null | string;
+            /** Format: uuid */
+            source: null | string;
+            explicitlySelected: null | boolean;
+        };
+        PermissionGroup: {
+            /** Format: uuid */
+            runId: string;
+            ticket: string;
+            readerId: string;
+            readerName: string;
+            projectId: string;
+            connection: string;
+            ended: boolean;
+            stale: boolean;
+            requests: components["schemas"]["PermissionItem"][];
+        };
+        PermissionInbox: {
+            revision: string;
+            /** Format: int32 */
+            onceSeconds: number | string;
+            groups: components["schemas"]["PermissionGroup"][];
+        };
+        PermissionItem: {
+            /** Format: uuid */
+            id: string;
+            operation: string;
+            action: string;
+            resource: string;
+            resourceName: string;
+            targetProject: string;
+            revision: string;
+            reason: string;
+            currentPolicy: string;
+            impact: string;
+            /** Format: date-time */
+            deadline: string;
+            current: components["schemas"]["PermissionEvent"];
+            dispatch: null | components["schemas"]["DispatchReceipt"];
+            history: components["schemas"]["PermissionEvent"][];
+        };
+        PermissionReceipt: {
+            /** Format: uuid */
+            commandId: string;
+            /** Format: uuid */
+            runId: string;
+            choice: string;
+            selectedRequestIds: string[];
+            intents: string[];
+        };
+        PermissionSelection: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            expectedEvent: string;
         };
         ProblemDetails: {
             type?: null | string;

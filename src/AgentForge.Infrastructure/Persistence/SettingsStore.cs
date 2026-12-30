@@ -139,6 +139,34 @@ public sealed class SettingsStore(Fixture fixture, ReaderDefinitions definitions
 
     string Revision(int number) => $"{number}-{definitions.Revision}";
 
+    internal async Task Promote(NpgsqlConnection db, SettingsSnapshot current, Guid actor, Guid key,
+        string project, string reader, string[] actions, byte[] fingerprint)
+    {
+        var digest = definitions.All.Single(d => d.Id == reader).Digest();
+        foreach (var action in actions)
+        {
+            await using var remove = new NpgsqlCommand("""
+                DELETE FROM access.read_settings
+                WHERE project=$1 AND agent=$2 AND action=$3 AND definition_digest=$4 AND policy='Ask'
+                """, db);
+            remove.Parameters.AddWithValue(project);
+            remove.Parameters.AddWithValue(reader);
+            remove.Parameters.AddWithValue(action);
+            remove.Parameters.AddWithValue(digest);
+            if (await remove.ExecuteNonQueryAsync() != 1) throw new SettingsConflict("permission_stale");
+            await Execute(db, "INSERT INTO access.read_settings VALUES ($1,$2,$3,$4,'Allow')",
+                project, reader, digest, action);
+        }
+        await Execute(db, "UPDATE projects.projects SET revision=revision+1 WHERE id=$1", project);
+        await Execute(db, "UPDATE projects.connections SET revision=revision+1 WHERE installation=$1", fixture.Id);
+        var revision = (await ForAccess(db)).Revision;
+        await Execute(db, "INSERT INTO access.permission_promotions VALUES ($1,$2)", current.Revision, revision);
+        await Execute(db, """
+            INSERT INTO access.settings_audit (installation,actor,operation,request_id,project,fingerprint,revision)
+            VALUES ($1,$2,'always-allow',$3,$4,$5,$6)
+            """, fixture.Id, actor, key, project, fingerprint, revision);
+    }
+
     // The simulator is local and synchronous. Keep its settings stable through
     // authorization, fixture lookup and audit without opening the vault here.
     internal Task<SettingsSnapshot> ForAccess(NpgsqlConnection db) => Snapshot(db, write: true);

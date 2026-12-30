@@ -17,11 +17,13 @@ static class Gateway
         services.AddSingleton<IAuthorizationHandler, ReadHandler>();
         services.AddScoped<IReadAuthorization, ReadAuthorization>();
         services.AddScoped<GatewayStore>();
+        Permissions.Register(services);
     }
 
     public static void Map(RouteGroupBuilder api)
     {
         var gateway = api.MapGroup("/administration/gateway").RequireAuthorization();
+        Permissions.Map(gateway);
         gateway.MapPost("/simulations", (StartSimulation body, GatewayStore store, HttpContext ctx,
             [FromHeader(Name = ConsoleAccess.Header)] string proof, [FromHeader(Name = "Idempotency-Key")] Guid key) =>
             Administration.Reply(ctx, _ => store.Start(ctx.Features.Get<OperatorSession>()!, key, body)))

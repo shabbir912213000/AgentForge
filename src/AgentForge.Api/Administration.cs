@@ -50,7 +50,7 @@ static class Administration
             return Errors.Problem(ctx, conflict.Code, conflict.Code switch
             {
                 "scope_mismatch" => 403,
-                "settings_stale" or "key_conflict" or "preview_required" or "connection_unavailable" => 409,
+                "settings_stale" or "key_conflict" or "preview_required" or "connection_unavailable" or "permission_stale" => 409,
                 _ => 400
             });
         }

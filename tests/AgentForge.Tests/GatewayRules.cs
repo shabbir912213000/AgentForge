@@ -36,6 +36,30 @@ public sealed class GatewayRules
     }
 
     [Fact]
+    public void Read_grants_cannot_override_a_prohibition_revision_or_scope()
+    {
+        var check = Example("Ask");
+        var target = check.Evaluate().Target!;
+        var grant = new ReadGrant(check.Request.RunId, check.Request.ProjectId, check.Request.ReaderId,
+            "ReadRepository", target, check.Request.Operation, check.Settings.Revision, Now.AddMinutes(1), false);
+        Assert.Equal("Allow", (check with { Grant = grant }).Evaluate().Outcome);
+        foreach (var invalid in new[] {
+            grant with { Action = "ReadTickets" }, grant with { RunId = Guid.NewGuid() },
+            grant with { Reader = "scanner" }, grant with { Project = "finance" },
+            grant with { Until = Now }, grant with { Revision = "v2" },
+            grant with { Operation = "CachedRepository" },
+            grant with { Target = target with { Revision = "main-v1" } },
+            grant with { ForRun = true, Target = target with { ProjectId = "finance" } }
+        }) Assert.Equal("Deny", (check with { Grant = invalid }).Evaluate().Outcome);
+        var deny = check with { Settings = Example("Deny").Settings, Grant = grant };
+        Assert.Equal("action_denied", deny.Evaluate().Reason);
+        Assert.Equal(new PermissionLimits(TimeSpan.FromHours(72), TimeSpan.FromMinutes(30)),
+            PermissionLimits.Configure(null, null));
+        Assert.Throws<InvalidOperationException>(() => PermissionLimits.Configure("-1", null));
+        Assert.Throws<InvalidOperationException>(() => PermissionLimits.Configure(null, "0"));
+    }
+
+    [Fact]
     public void Expiry_definition_drift_and_unknown_operations_fail_closed()
     {
         var check = Example();

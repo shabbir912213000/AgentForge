@@ -29,7 +29,7 @@ public sealed record ReadCapability(string Operation, string Action, string Rout
 public sealed record ReadTarget(string ProjectId, string ResourceId, string Revision);
 public sealed record ReadVerdict(string Outcome, string Reason, ReadTarget? Target = null);
 public sealed record ReadCheck(SettingsSnapshot Settings, Simulation? Assignment, ReadRequest Request,
-    DateTimeOffset Now)
+    DateTimeOffset Now, ReadGrant? Grant = null)
 {
     public ReadCapability? Capability => ReadCapability.Resolve(Request.Operation);
 
@@ -51,6 +51,10 @@ public sealed record ReadCheck(SettingsSnapshot Settings, Simulation? Assignment
         var target = ResolveTarget(project);
         if (policy is not ("Allow" or "Ask")) return new("Deny", "action_denied", target);
         if (target == null) return new("Deny", "unmapped_resource");
+        if (Grant != null)
+            return Grant.Covers(this, target)
+                ? new("Allow", Grant.ForRun ? "run_grant" : "approved_operation", target)
+                : new("Deny", "invalid_grant", target);
         if (target.ProjectId != project.Id) return new("Ask", "outside_project", target);
         return policy == "Ask" ? new("Ask", "permission_required", target) : new("Allow", "permitted", target);
     }

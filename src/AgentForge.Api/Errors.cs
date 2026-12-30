@@ -14,6 +14,7 @@ static class Errors
             "invalid_request" => "Check the command key and request fields.",
             "scope_mismatch" => "Choose the project and its matching tracker and connection.",
             "settings_stale" => "Reload Settings and review the latest revision before submitting.",
+            "permission_stale" => "Refresh Inbox and review the current operation, deadline and permissions.",
             "invalid_settings" => "Check the repositories, targets, filter and every reader action.",
             "preview_required" => "Preview these exact settings before saving.",
             "invalid_credential" => "Enter a fictional value beginning with fictional- followed by 8 to 96 letters or digits.",

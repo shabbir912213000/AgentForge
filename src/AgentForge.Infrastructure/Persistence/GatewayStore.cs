@@ -11,8 +11,8 @@ public interface IReadAuthorization
     Task<ReadVerdict> Authorize(ReadCheck check);
 }
 
-public sealed class GatewayStore(Fixture fixture, SettingsStore settings, InstallationKeys keys,
-    IConnectorCredentials credentials, IReadAuthorization authorization)
+public sealed partial class GatewayStore(Fixture fixture, SettingsStore settings, InstallationKeys keys,
+    IConnectorCredentials credentials, IReadAuthorization authorization, PermissionLimits limits)
 {
     const string AssignmentColumns = "project,reader,run_id,attempt_id,definition_digest,revision,expires_at";
     static Simulation Assignment(NpgsqlDataReader row) => new(
@@ -85,11 +85,42 @@ public sealed class GatewayStore(Fixture fixture, SettingsStore settings, Instal
             }
         }
 
-        var id = Guid.NewGuid();
-        using var span = RunTelemetry.Start("gateway.read", assignment?.Attempt.RunId ?? Guid.Empty, id)
-            ?? throw new InvalidOperationException("Gateway tracing unavailable.");
         var check = new ReadCheck(snapshot, assignment, request, now);
         var verdict = await authorization.Authorize(check);
+        if (verdict.Outcome != "Deny")
+        {
+            if (await Ended(db, request.RunId)) verdict = new("Deny", "run_ended");
+            else if (verdict.Outcome == "Ask")
+            {
+                var existing = await Load(db, snapshot, session.Actor, request.RunId);
+                var duplicate = existing.FirstOrDefault(r => r.Operation == request.Operation &&
+                    r.Target.ResourceId == request.ResourceId);
+                if (duplicate != null)
+                {
+                    // A repeated notification is not a new read or evidence entitlement.
+                    return new((await Inspect(db, session.Actor, duplicate.Id))!, null);
+                }
+                var grant = existing.FirstOrDefault(r => r.ActiveRunGrant &&
+                    r.Grant(snapshot.Revision, true).Covers(check, verdict.Target!));
+                if (grant != null)
+                    verdict = await authorization.Authorize(check with { Grant = grant.Grant(snapshot.Revision, true) });
+            }
+        }
+        var result = await Record(db, session.Actor, check, verdict);
+        if (result.Decision.Outcome == "Ask")
+            await Enqueue(db, request.RunId, request.Operation, request.ResourceId, result.Decision);
+        await tx.CommitAsync();
+        return result;
+    }
+
+    async Task<ReadResult> Record(NpgsqlConnection db, Guid actor, ReadCheck check, ReadVerdict verdict,
+        Guid? originalAttempt = null)
+    {
+        var id = Guid.NewGuid();
+        var snapshot = check.Settings;
+        var assignment = check.Assignment;
+        using var span = RunTelemetry.Start("gateway.read", assignment?.Attempt.RunId ?? Guid.Empty, id)
+            ?? throw new InvalidOperationException("Gateway tracing unavailable.");
         var capability = check.Capability;
         var target = verdict.Target;
         ReadEvidence? evidence = null;
@@ -108,13 +139,12 @@ public sealed class GatewayStore(Fixture fixture, SettingsStore settings, Instal
                  action,route,target_project,resource,resource_revision,outcome,reason,trace_id)
             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
             """, db);
-        Bind(record, id, fixture.Id, session.Actor, assignment?.Attempt.AttemptId,
+        Bind(record, id, fixture.Id, actor, originalAttempt ?? assignment?.Attempt.AttemptId,
             snapshot.ConnectionId, snapshot.CredentialReference, snapshot.Revision, capability?.Operation,
             capability?.Action ?? "Unknown", capability?.Route ?? "None", target?.ProjectId,
             target?.ResourceId, target?.Revision, verdict.Outcome, verdict.Reason, span.TraceId.ToString());
         await record.ExecuteNonQueryAsync();
-        var decision = await Inspect(db, session.Actor, id);
-        await tx.CommitAsync();
+        var decision = await Inspect(db, actor, id);
         return new(decision!, evidence);
     }
 
