@@ -6,6 +6,7 @@
 
 - [0134 A06](0134-architecture-audit-resolutions.md#355--discovery-evidence-and-clarification) · Separate filters that apply only at entry from conditions that must keep holding. Assignment and open status keep holding by default. Absence from a query proves nothing.
 - [0134 A40](0134-architecture-audit-resolutions.md#355--discovery-evidence-and-clarification) · Identify a ticket by tracker instance and immutable ID across connections. Projects keep separate evidence and discovery records.
+- [0145 D386](0145-pilot-delivery.md#386--rediscovery-after-a-ready-stop) · After a ready stop, start one linked run on the next eligible scan when a relevant change invalidates the verdict.
 
 ## Decision
 

@@ -5,12 +5,13 @@
 **Later amendments**
 
 - [0134 A35](0134-architecture-audit-resolutions.md#353--durable-execution-and-module-ownership) · Projects owns mappings, Knowledge owns derived claims, Runs coordinates acceptance and Access owns grants. Test these boundaries.
+- [0145 D384](0145-pilot-delivery.md#384--host-management-commands) · Run management commands in a separate host process built from the API project.
 
 Retain the [modular monolith](../overview.md#agreed-boundaries) with .NET 10, C# 14, ASP.NET Core, isolated workers, React and TypeScript. Keep the first build small enough to debug a complete request across process and storage boundaries.
 
 ## 311 — Production projects
 
-Start with four production .NET projects for the API, worker, application modules and infrastructure, plus one console package. M2 adds a fifth for the [sandbox supervisor](0139-sandbox-supervisor.md), which must run separately from the worker. Split a module into a project only for a demonstrated boundary.
+Start with four production .NET projects for the API, worker, application modules and infrastructure, plus one console package. The API project also builds the host management CLI. M2 adds a fifth for the [sandbox supervisor](0139-sandbox-supervisor.md), which must run separately from the worker. Split a module into a project only for a demonstrated boundary.
 
 This keeps the solution small. Architecture tests enforce dependency direction. API and worker compose modules and adapters. Business logic references neither host, Temporal nor provider SDKs.
 

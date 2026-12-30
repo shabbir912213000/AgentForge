@@ -22,7 +22,7 @@ The [Orchestrator controls discovery](decisions/0028-centralized-orchestration.m
 
 Issue Finder returns [lightweight candidate records](decisions/0045-incremental-discovery.md). AgentForge selectively refreshes new, changed or missing evidence and shares current versions with authorized consumers. Linked sources can change independently of the ticket.
 
-For active and waiting tickets, AgentForge [monitors relevant sources](decisions/0046-relevance-based-monitoring.md) as agents discover dependencies. Operators can inspect the reason for each relationship and add sources. Detected changes trigger impact assessment before any rework.
+For active and waiting tickets, AgentForge [monitors relevant sources](decisions/0046-relevance-based-monitoring.md) as agents discover dependencies. Operators can inspect the reason for each relationship and add sources. Detected changes trigger impact assessment before any rework. The [pilot decisions](decisions/0145-pilot-delivery.md) distinguish monitoring active runs from rediscovering tickets after a ready stop.
 
 Each workflow can [configure when monitoring ends](decisions/0047-monitoring-lifecycle.md). By default, a run monitors until all PRs it publishes have merged or closed. Runs that publish no PRs stop monitoring at workflow completion.
 
@@ -36,13 +36,13 @@ The [shared graph tracks evidence by revision](decisions/0058-revision-aware-kno
 
 ### When several workflows match one ticket
 
-Operators configure [exclusivity by work scope and workflow priority](decisions/0026-workflow-exclusivity.md). When multiple delivery workflows match a ticket, the highest-priority eligible one owns its implementation. A single delivery run can span one or many repositories. The implementation plan tracks the changes, dependencies and verification needed in each. Independent non-exclusive assessments can proceed alongside delivery.
+Operators configure [exclusivity by work scope and workflow priority](decisions/0026-workflow-exclusivity.md). When multiple delivery workflows match a ticket, a unique highest-priority eligible workflow can claim unowned work. [Tied leaders](decisions/0145-pilot-delivery.md#385--equal-workflow-priority) hold only the contested scope until resolved. A single delivery run can span one or many repositories. The implementation plan tracks the changes, dependencies and verification needed in each. Independent non-exclusive assessments can proceed alongside delivery.
 
 For active work, the default [Safe automatic takeover policy](decisions/0027-workflow-takeover.md) allows a higher-priority workflow to take over compatible work while preserving safeguards and limiting authority to existing permissions. A successor run retains the history, costs and consumed rework cycles.
 
 ### Per-ticket pipeline comparison
 
-At selection, the Orchestrator also [suggests an agent pipeline for each ticket](decisions/0029-pipeline-recommendations.md). It [generates the recommendation independently](decisions/0030-independent-recommendations.md), without seeing the chosen workflow or its execution history. Only the configured workflow controls execution. The operator compares the original suggestion, the selected workflow and what actually ran, then decides whether to revisit the arrangement.
+From M6, at workflow selection the Orchestrator also [suggests an agent pipeline for each ticket](decisions/0029-pipeline-recommendations.md). It [generates the recommendation independently](decisions/0030-independent-recommendations.md), without seeing the chosen workflow or its execution history. Only the configured workflow controls execution. The operator compares the original suggestion, the selected workflow and what actually ran, then decides whether to revisit the arrangement.
 
 ## Who decides what happens next?
 
@@ -414,6 +414,8 @@ For a planned move, freeze writes, transfer the complete installation, validate 
 
 ## Implementation strategy and milestones
 
+The [detailed development backlog](../backlog/README.md) breaks M1 into testable items and [maps the dependencies through M7](../backlog/milestones.md). It records the [accepted pilot decisions](../backlog/README.md#accepted-pilot-decisions). The accepted decisions below govern the scope.
+
 Start with a [recoverable fictional run](decisions/0126-read-only-pilot.md#first-development-item) through the API, PostgreSQL, Temporal, worker and minimal console. Follow it with a [live Analyzer trial](decisions/0144-first-milestone-scope.md#381--analyzer-trial-after-s1) on fictional cases before building discovery. The read-only pilot (M1) adds manual discovery, analysis, operator answers and live qualification. Schedules, discussion timers, Ticket Readiness, agent administration and model choice are [follow-up work](decisions/0144-first-milestone-scope.md#follow-up-work). M2 adds isolated implementation after the runner feasibility check. M3 verifies the exact change through review and QA. Chat eligibility depends on M3 and separate qualification checks. The later milestones cover publication, unattended operation, optimization and extensibility.
 
 | Discussion | Accepted record | Application |
@@ -437,6 +439,7 @@ Start with a [recoverable fictional run](decisions/0126-read-only-pilot.md#first
 | 376–377 | [0142 — Revision identity](decisions/0142-revision-identity.md) | Handle squash merges and sign commits before verification. |
 | 378–380 | [0143 — Evidence thresholds](decisions/0143-evidence-thresholds.md) | Require approval before implementation and remove automatic self-healing. |
 | 381–383 | [0144 — First milestone scope](decisions/0144-first-milestone-scope.md) | Trial the Analyzer early and reduce M1. |
+| 384–388 | [0145 — Pilot operations, discovery and delivery order](decisions/0145-pilot-delivery.md) | Locate the host CLI, handle ties and rediscovery, set monitoring cadence and assign later capabilities. |
 
 ## Audit follow-up
 
@@ -444,7 +447,7 @@ The [original audit](../audits/architecture/README.md) describes the pre-decisio
 
 A later review of the whole design produced [ADRs 0135–0144](decisions/0135-requirement-authority.md), listed in the table above. Each ADR that 0134 or a later record changed now lists those changes under **Later amendments**. M1 remains read-only. Interactive chat still requires M3 and separate qualification.
 
-The record sequence now runs through 0144. [0032 is reserved](decisions/0032-reserved.md), as is discussion 32. Preserve all existing identifiers. New records and discussion decisions continue independently from 0145 and 384 respectively.
+The record sequence now runs through 0145. [0032 is reserved](decisions/0032-reserved.md), as is discussion 32. Preserve all existing identifiers. New records and discussion decisions continue independently from 0146 and 389 respectively.
 
 ## Remaining architecture questions
 
