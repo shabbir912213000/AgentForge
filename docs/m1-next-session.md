@@ -5,7 +5,7 @@ Copy the first block into a new session in this repository. Keep the second for 
 ## Start with T.2
 
 ```text
-Continue AgentForge from the accelerated M1 preparation commit on origin/main. Read AGENTS.md, docs/development-loop.md, docs/backlog/README.md, docs/m1-execution.md, docs/m1-charter.json and docs/t2-decision.md. Inspect the branch, upstream, checkout and any existing private state first. Verify the preparation commit is in the current history and review any later changes. Preserve S2 records and unrelated work. The preparation is already committed and pushed. I authorize you as trusted supervisor to rerun the offline checks and proceed with T.2 preflight. Do not push.
+Continue AgentForge from accelerated M1 preparation commit b1022f98c30b9e17465e40c27504f3e7e0801394 on origin/main. Read AGENTS.md, docs/development-loop.md, docs/backlog/README.md, docs/m1-execution.md, docs/m1-charter.json and docs/t2-decision.md. Inspect the branch, upstream, checkout and any existing private state first. Verify the preparation commit is in the current history and review any later changes. Keep the current checkout, including the follow-up prompt update. Preserve S2 records and unrelated work. The preparation is already committed and pushed. I authorize you as trusted supervisor to rerun the offline checks and proceed with T.2 preflight. Do not push.
 
 Target 12–15 working hours for the remainder of M1. Use included subscription capacity only. Zero additional paid inference, no paid credits, no overages and no fallback. No deployments, publishing, ticket implementation or external writes.
 
