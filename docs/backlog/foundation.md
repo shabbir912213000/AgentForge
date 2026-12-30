@@ -39,6 +39,8 @@
 
 ### T.1 · Prepare a disposable trial with an explicit cost bound
 
+See the [offline rehearsal and cost fixture](../analyzer-trial.md).
+
 **Needs** — S1.1.
 
 - Draft one prompt and result schema outside product code. Write 8–12 fictional examples with expected decisions, evidence and disqualifying errors. Include the export choice, refund scope, missing prerequisite, already completed work and at least two injection attempts. Keep S8 holdouts separate.

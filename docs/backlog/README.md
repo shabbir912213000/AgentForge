@@ -1,6 +1,6 @@
 # Detailed development backlog
 
-**Status** — Local development plan. [S1.1 has a local implementation](../fictional-run.md). Later items remain planned. The [architecture](../architecture/overview.md) and accepted ADRs govern behavior. The item boundaries and dependencies guide implementation planning. This plan grants no implementation, spending, publication or deployment authority.
+**Status** — [S1.1](../fictional-run.md) is integrated and [T.1](../analyzer-trial.md) has passed its offline dry run. T.2 and S2 remain pending. The [architecture](../architecture/overview.md) and accepted ADRs govern behavior. The item boundaries and dependencies guide implementation planning. This plan grants no implementation, spending, publication or deployment authority.
 
 **First item · [S1.1 — Start, inspect and resume a fictional run once](foundation.md#s11--start-inspect-and-resume-a-fictional-run-once).** The first useful result is one recoverable run through the API, PostgreSQL, Temporal, a worker and a minimal console. See the [local verification record](../s1-evidence.md) for timings and scope.
 
@@ -90,4 +90,4 @@ Use these starting points for the [41 resolutions](../architecture/decisions/013
 
 ## Autonomous development stays disabled
 
-Supervised work can proceed when requested. Before any autonomous claim, apply [the adopted coordinator protocol](../audits/architecture/autonomous-development-readiness.md). Prepare the source manifest, operator charter, dependency and conflict scopes, reproducible check catalog and milestone manifest. Prove exclusive claims, independent review and QA, bounded remediation, recovery from interruption and exactly one advancement per qualified boundary using fictional work. Require separate authorization. This backlog is a planning input and supplies no runtime state or evidence of rehearsal.
+Supervised work can proceed when requested. The [local coordinator](../development-loop.md) implements the [adopted protocol](../audits/architecture/autonomous-development-readiness.md) for a serial S2 run. Its preparation command freezes the inputs and reruns the fictional rehearsal. Require separate authorization and a trusted supervisor before any autonomous assignment. S2 completion cannot launch S3.
