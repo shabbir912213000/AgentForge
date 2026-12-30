@@ -41,6 +41,12 @@ if ($Action -in 'infra','build' -and !(Test-Path $file)) {
 }
 if ($Action -in 'infra','build') {
     Protect-FixtureFile $file
+    # Upgrade existing fixtures once. Never copy the connector key into service.env.
+    if (!(Select-String -LiteralPath $file -Pattern '^AF_CONNECTOR_KEY=' -Quiet)) {
+        "AF_CONNECTOR_KEY=$([Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)))" | Add-Content $file
+    }
+    Protect-FixtureFile $connectorFile
+    Get-Content $file | Where-Object { $_ -match '^AF_CONNECTOR_KEY=' } | Set-Content $connectorFile
     Protect-FixtureFile $serviceFile
     Get-Content $file | Where-Object { $_ -match '^AF_(ID|SERVICE)=' } | Set-Content $serviceFile
 }
@@ -63,6 +69,8 @@ $env:AF_PROFILE = 'hybrid'
 $env:AF_OWNER = $null
 $env:AF_SERVICE = $null
 $env:AF_ENGINE = $null
+$env:AF_CONNECTOR_KEY = $null
+if ($Action -eq 'api') { $env:AF_CONNECTOR_KEY = (Get-Content $connectorFile).Split('=')[1] }
 $env:AF_MOUNT = Join-Path $PWD $directory
 if ($Action -in 'api','worker') { $file = $serviceFile }
 foreach ($line in Get-Content $file) {
@@ -81,6 +89,7 @@ try {
         default { dotnet $api $Action }
     }
 } finally {
+    $env:AF_CONNECTOR_KEY = $null
     $env:AF_OWNER = $null
     $env:AF_SERVICE = $null
 }

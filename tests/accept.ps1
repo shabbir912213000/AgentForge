@@ -1,4 +1,4 @@
-param([ValidateSet('hybrid','compose')]$Profile = 'hybrid')
+param([ValidateSet('hybrid','compose')]$Profile = 'hybrid', [switch]$SettingsOnly)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $env:TEST_PROFILE = $Profile
@@ -7,6 +7,7 @@ $env:AF_PROFILE = 'hybrid'
 . ./deploy/profile.ps1
 if (!$env:AF_DISPOSABLE) { throw 'Use tests/verify.ps1 to isolate the fault injection suite.' }
 $env:TEST_COMPOSE_ARGS = $compose -join ' '
+$env:TEST_CONNECTOR_FILE = Join-Path $PWD $connectorFile
 foreach ($line in Get-Content $serviceFile) {
     $name,$value = $line.Split('=')
     if ($name -in 'AF_ID','AF_SERVICE') { [Environment]::SetEnvironmentVariable($name,$value) }
@@ -15,7 +16,8 @@ $env:AF_OWNER = $null
 $env:AF_ENGINE = $null
 $timer = [Diagnostics.Stopwatch]::StartNew()
 try {
-    dotnet test --no-build --filter Category=Acceptance --logger 'console;verbosity=detailed'
+    $filter = if ($SettingsOnly) { 'Category=Acceptance&Slice=Settings' } else { 'Category=Acceptance' }
+    dotnet test --no-build --filter $filter --logger 'console;verbosity=detailed'
 } finally {
     if ($Profile -eq 'compose') { ./deploy/fixture.ps1 stop }
     Write-Host "$Profile elapsed $($timer.Elapsed.TotalSeconds) s"

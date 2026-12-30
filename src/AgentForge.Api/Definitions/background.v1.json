@@ -1,0 +1,5 @@
+[
+  { "id": "catalog", "name": "Catalog refresh", "version": 1, "kind": "Background", "actions": ["ReadRepository"] },
+  { "id": "scanner", "name": "Repository scanning", "version": 1, "kind": "Background", "actions": ["ReadRepository"] },
+  { "id": "monitor", "name": "Monitoring", "version": 1, "kind": "Background", "actions": ["ReadTickets", "ReadRepository"] }
+]

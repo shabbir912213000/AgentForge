@@ -41,18 +41,21 @@ services:
     build:
       context: ../../.local/publish
     command: ["dotnet", "api/AgentForge.Api.dll"]
-    environment: &runtime
+    environment:
       AF_ID: ${AF_ID:?}
       AF_SERVICE: ${AF_SERVICE:?}
       AF_PROFILE: compose
       AF_SESSION_SECONDS: ${AF_SESSION_SECONDS:-43200}
+      AF_CONNECTOR_KEY: ${AF_CONNECTOR_KEY:-}
     ports: ["127.0.0.1:5080:8080"]
   worker:
     profiles: ["full"]
     image: agentforge-fictional:local
     command: ["dotnet", "worker/AgentForge.Worker.dll"]
     environment:
-      <<: *runtime
+      AF_ID: ${AF_ID:?}
+      AF_SERVICE: ${AF_SERVICE:?}
+      AF_PROFILE: compose
       AF_FAULT: ${AF_FAULT:-}
 volumes:
   data:

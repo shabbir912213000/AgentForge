@@ -63,6 +63,8 @@ public sealed partial class Recovery(ITestOutputHelper output) : IDisposable
         var contract = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(root, "contracts/v1.json")));
         Assert.True(JsonNode.DeepEquals(contract, await api.GetFromJsonAsync<JsonNode>("openapi/v1.json")), "Regenerate OpenAPI");
 
+        // Include a fresh connector canary in the existing history/log checks.
+        await ReplaceFictionalCredential();
         var temporal = await TemporalClient.ConnectAsync(new(fixture.Temporal));
         await CheckUncertainStart(temporal, expire: true);
         await CheckUncertainStart(temporal, expire: false);
@@ -263,10 +265,19 @@ public sealed partial class Recovery(ITestOutputHelper output) : IDisposable
         }
     }
 
-    Process Launch(string name, string fault = "", bool expectedFailure = false, string sessionSeconds = "43200")
+    Process Launch(string name, string fault = "", bool expectedFailure = false, string sessionSeconds = "43200",
+        bool capture = false)
     {
         var info = new ProcessStartInfo("dotnet", $"src/AgentForge.{name}/bin/Debug/net10.0/AgentForge.{name}.dll")
-        { WorkingDirectory = root, UseShellExecute = false, RedirectStandardError = expectedFailure, CreateNoWindow = true };
+        {
+            WorkingDirectory = root,
+            UseShellExecute = false,
+            RedirectStandardError = expectedFailure || capture,
+            RedirectStandardOutput = capture,
+            CreateNoWindow = true
+        };
+        if (name == "Api")
+            info.Environment["AF_CONNECTOR_KEY"] = File.ReadAllText(Fixture.Required("TEST_CONNECTOR_FILE")).Trim().Split('=')[1];
         info.Environment["AF_FAULT"] = fault;
         info.Environment["AF_SESSION_SECONDS"] = sessionSeconds;
         return Process.Start(info)!;

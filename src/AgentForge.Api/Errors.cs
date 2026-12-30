@@ -12,6 +12,12 @@ static class Errors
             "sign_in_required" => "Sign in using a code from the host.",
             "invalid_code" => "Issue a new sign-in code on the host.",
             "invalid_request" => "Check the command key and request fields.",
+            "scope_mismatch" => "Choose the project and its matching tracker and connection.",
+            "settings_stale" => "Reload Settings and review the latest revision before submitting.",
+            "invalid_settings" => "Check the repositories, targets, filter and every reader action.",
+            "preview_required" => "Preview these exact settings before saving.",
+            "invalid_credential" => "Enter a fictional value beginning with fictional- followed by 8 to 96 letters or digits.",
+            "connection_unavailable" => "Check the local key and enter a new fictional credential.",
             _ => "Check the installation and identifier."
         }, extensions: new Dictionary<string, object?> { ["code"] = code, ["correlationId"] = ctx.TraceIdentifier });
 }

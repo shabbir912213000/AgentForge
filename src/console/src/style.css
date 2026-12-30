@@ -25,3 +25,24 @@ li { margin-top: 18px; padding: 16px 0 0; border-top: 1px solid #e0e6ef; }
 time, li a, footer { font-size: 14px; display: block; margin-top: 6px; }
 code { overflow-wrap: anywhere; }
 footer { margin-bottom: 40px; }
+.settings nav { display: flex; gap: 12px; margin: 0; }
+.settings nav a { padding: 6px 10px; }
+.settings [aria-current] { background: #dbe8fc; border-radius: 6px; font-weight: 650; text-decoration: none; }
+.settings fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.settings fieldset:not(:first-child) { margin-top: 24px; }
+.settings legend { font-weight: 650; padding: 0; }
+.settings .row { margin: 12px 0; }
+.settings input, .settings select {
+  font: inherit; color: inherit; background: white; border: 1px solid #8796ac;
+  padding: 7px 10px; border-radius: 6px; min-width: 150px; max-width: 100%;
+}
+.settings input { display: block; margin-top: 6px; width: 100%; }
+.settings .secondary { background: #e4ebf4; color: #164484; }
+.settings ul { padding: 0; list-style: none; }
+.settings li { margin-top: 8px; padding-top: 8px; }
+.settings .preview { margin-top: 16px; padding: 16px; background: #eef6fd; border-radius: 8px; }
+.settings :focus-visible { outline: 3px solid #2178b9; outline-offset: 3px; }
+.settings-error, .settings [role=status]:not(:empty) {
+  position: sticky; bottom: 12px; padding: 12px; background: #fff5f5; border: 1px solid currentColor; border-radius: 8px;
+}
+.settings [role=status]:not(:empty) { top: 12px; bottom: auto; background: #def7ed; color: #145541; }

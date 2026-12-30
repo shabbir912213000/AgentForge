@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider, useMutation, useQuery } from '@tansta
 import createClient from 'openapi-fetch'
 import type { paths, components } from './api'
 import { intentKey } from './intent'
+import { Settings } from './Settings'
 import './style.css'
 
 const api = createClient<paths>()
@@ -102,6 +103,7 @@ function useRunConsole(proof: string) {
 }
 
 function Console({ proof }: { proof: string }) {
+  const project = new URLSearchParams(location.search).get('settings')
   const { active, last, run, receipt, command, installation, resumeRecorded } = useRunConsole(proof)
   const signOut = useMutation({
     mutationFn: async () => {
@@ -121,7 +123,10 @@ function Console({ proof }: { proof: string }) {
       <button disabled={signOut.isPending} onClick={() => signOut.mutate()}>Sign out</button></div></header>
     <main id="run">
       {signOut.isError && <p role="alert">Sign-out unconfirmed. Reload and try again.</p>}
-      <nav><a href="./">Runs</a> / {receipt ? 'Run details' : 'New run'}</nav>
+      <nav aria-label="Console"><a href="./">Runs</a> / {project === null ? <>
+        {receipt ? 'Run details' : 'New run'} · <a href="?settings=storefront">Settings</a>
+      </> : 'Settings'}</nav>
+      {project !== null ? <Settings api={api} proof={proof} projectId={project} /> : <>
       <section>
         <div className="row">
           <h1>{data?.label ?? 'Fictional run'}</h1>
@@ -146,6 +151,7 @@ function Console({ proof }: { proof: string }) {
         {command.isError && !resumeRecorded && <p role="alert">{command.error.message} Check status before retrying.</p>}
       </section>
       {data && <History run={data} />}
+      </>}
       <footer>Installation <code>{active?.id}</code></footer>
     </main>
   </>

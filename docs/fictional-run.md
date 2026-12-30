@@ -1,8 +1,10 @@
-# S1.1 and S2.1 · Recoverable fictional run
+# S1.1 through S2.2 · Recoverable fictional run
 
 [Backlog and acceptance script](backlog/foundation.md#s11--start-inspect-and-resume-a-fictional-run-once) · [Execution decisions](architecture/decisions/0134-architecture-audit-resolutions.md#353--durable-execution-and-module-ownership) · [Retry policy](architecture/decisions/0141-activity-retries.md) · [Host CLI](architecture/decisions/0145-pilot-delivery.md#384--host-management-commands)
 
 This local fixture accepts a label and a wait revision. One [signed-in host operator](s2/local-session.md) can start and resume fictional runs. Keep it on an isolated development machine and use fictional data only. It has no provider access.
+
+Use [Settings](s2/project-settings.md) to configure Storefront and Finance, check the shared fictional connection and preview reader access with inference offline. The API uses a separate protected connector key. Keep the generated `.local/connector.env` and `.local/fixture.env` private and paired with this installation.
 
 ## Start from a checkout
 

@@ -1,0 +1,4 @@
+[
+  { "id": "finder", "name": "Issue Finder", "version": 1, "kind": "Agent", "actions": ["ReadTickets"] },
+  { "id": "analyzer", "name": "Implementation Analyzer", "version": 1, "kind": "Agent", "actions": ["ReadTickets", "ReadRepository"] }
+]

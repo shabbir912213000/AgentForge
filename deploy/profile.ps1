@@ -8,5 +8,6 @@ if ($env:AF_DISPOSABLE) {
 }
 $file = "$directory/fixture.env"
 $serviceFile = "$directory/service.env"
+$connectorFile = "$directory/connector.env"
 $compose = @('compose','-p',$project,'--env-file',$file,'-f','deploy/compose/compose.yaml')
 if ($env:AF_DISPOSABLE) { $compose += @('-f','deploy/compose/disposable.yaml') }

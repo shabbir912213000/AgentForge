@@ -12,7 +12,7 @@ using Xunit;
 
 namespace AgentForge.Tests;
 
-public class DatabaseTests
+public partial class DatabaseTests
 {
     // No development installation or host credentials. The random port and database
     // belong exclusively to this test, including the reset and damaged-marker cases.
@@ -100,6 +100,7 @@ public class DatabaseTests
         Assert.True(LocalSessions.Digest(token).SequenceEqual(tokenHash));
         var active = await store.Lookup(token, origin, default);
         Assert.NotNull(active);
+        await VerifySettings(service, active.Actor);
         Assert.Equal((await db.Commands.AsNoTracking().SingleAsync()).Actor, active.Actor.ToString("D"));
         Assert.Null(await store.Lookup(token, "http://127.0.0.1:15080", default));
 
