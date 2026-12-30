@@ -6,7 +6,8 @@
 
 - [0134 A17](0134-architecture-audit-resolutions.md#358--evaluation-and-promotion) · Give each trial a frozen starting point and isolate its knowledge changes. Verify discoveries again before operational use.
 - [0134 A28](0134-architecture-audit-resolutions.md#359--spending-controls) · With hard limits enabled, recurring trials use only surplus or explicitly allocated funds.
-- [0144](0144-first-milestone-scope.md) · Comparisons in the console follow M1 as F4.
+- [0144](0144-first-milestone-scope.md) · On-demand comparisons in the console follow M1 as F4.
+- [0145 D388](0145-pilot-delivery.md#388--delivery-order-for-remaining-capabilities) · F4 enables isolated replay. M6 adds comparisons during execution. F5 applies when models compete.
 
 ## Decision
 

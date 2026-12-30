@@ -214,7 +214,7 @@ Follow the [implementation strategy and milestones](docs/architecture/overview.m
 
 Use these topics as a discussion backlog. Recommend a default and make the consequences tangible before asking me to choose.
 
-1. Apply the [accepted audit resolutions](docs/architecture/decisions/0134-architecture-audit-resolutions.md). Follow the [reduced M1 scope and order](docs/architecture/decisions/0144-first-milestone-scope.md). Map M1–M7 dependencies and plan the local backlog, starting with the [recoverable fictional run](docs/architecture/decisions/0126-read-only-pilot.md#first-development-item) and the Analyzer trial. Use the [definition of done](docs/architecture/decisions/0133-delivery-milestones.md#350--definition-of-done) for each item. Keep autonomous execution disabled until its protocol has been rehearsed and authorized.
+1. The [pilot decisions](docs/architecture/decisions/0145-pilot-delivery.md) settle the [development backlog](docs/backlog/README.md) choices and [milestone placements](docs/backlog/milestones.md#accepted-behavior-without-an-m1-item). Once supervised implementation is authorized, start with S1.1. Measure the recoverable run before estimating later slices and prepare the fictional Analyzer trial next. Keep autonomous execution disabled until its protocol has been rehearsed and authorized.
 2. At live qualification, identify the exact permitted model versions and reasoning efforts from the connected catalog.
 3. Before planning M2, can Codex or Claude Code [meet the required controls and billing policy](docs/architecture/decisions/0138-external-runner-feasibility.md#370--feasibility-check-before-planning-m2)?
 4. Which backup tools, management commands and host resource settings meet the recovery targets in practice?

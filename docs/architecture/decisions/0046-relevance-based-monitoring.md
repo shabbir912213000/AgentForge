@@ -5,6 +5,7 @@
 **Later amendments**
 
 - [0134 A02](0134-architecture-audit-resolutions.md#354--authority-and-intervention) · Run this background read under its own registered identity with explicit grants. It never inherits operator access.
+- [0145 D387](0145-pilot-delivery.md#387--monitoring-cadence) · Start with a configurable five-minute target per connection. Recheck material facts at gates independently.
 
 ## Decision
 

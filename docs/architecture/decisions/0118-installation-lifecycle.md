@@ -2,6 +2,10 @@
 
 **Status** — Accepted. Discussion decisions 257–262.
 
+**Later amendments**
+
+- [0145 D384](0145-pilot-delivery.md#384--host-management-commands) · The API project supplies an independent CLI mode on the host.
+
 Ship one self-hosted web application for a laptop or a headless server. The operator controls deployment. Host-specific configuration stays separate from workflow definitions and [isolated execution environments](0097-workspace-environments.md).
 
 ## 257 — Distribution
@@ -40,7 +44,7 @@ Provide repeatable management commands for checking, initializing, starting, sto
 
 Support recovery when the web application cannot start. Repeating a command resumes or reports the recorded attempt. Keep destructive reset separate from normal installation and recovery.
 
-The management CLI must work without the browser. For example, an operator can run diagnostics and identify a missing storage mount while the API is offline. Exact command names remain an implementation detail.
+The management CLI must work without the browser or a running API service. For example, an operator can run diagnostics and identify a missing storage mount while the API is offline. Exact command names remain an implementation detail.
 
 ## 262 — Startup and shutdown
 
