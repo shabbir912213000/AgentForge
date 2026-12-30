@@ -34,11 +34,14 @@ export class Store {
       CREATE TABLE advancement(boundary TEXT PRIMARY KEY, intent TEXT NOT NULL UNIQUE);
     `);
     this.db.prepare('INSERT INTO manifest VALUES (?,?,?)').run(hash(plan), this.directory, JSON.stringify(plan));
-    const state = { revision: 0, grant: null, pause: null, hold: null, claim: null, generation: 0,
+    this.save(this.initialState(plan), 'prepared', { plan: hash(plan) });
+    this.db.exec('COMMIT');
+  }
+
+  initialState(plan) {
+    return { revision: 0, grant: null, pause: null, hold: null, claim: null, generation: 0,
       baseline: plan.baseline, index: 0, stage: 'implement', receipts: {}, candidate: null,
       attempts: {}, fixes: 0, findings: [], sessions: [], accepted: {}, advances: [], cost: 0 };
-    this.save(state, 'prepared', { plan: hash(plan) });
-    this.db.exec('COMMIT');
   }
 
   save(state, action, detail) {

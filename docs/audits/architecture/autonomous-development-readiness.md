@@ -2,7 +2,7 @@
 
 [Audit home](README.md) · [Milestone gates](implementation-readiness.md) · [A38](findings.md#a38) · [A39](findings.md#a39)
 
-**At audit time** this protocol had no implementation or rehearsal. [Decision 361](../../architecture/decisions/0134-architecture-audit-resolutions.md#361--milestone-evidence-and-autonomous-development) adopted it for development. See the [local S2 coordinator and rehearsal](../../development-loop.md) for current scope, evidence and required authorization. The product’s future Temporal runtime cannot be a prerequisite for building its own first slice.
+**At audit time** this protocol had no implementation or rehearsal. [Decision 361](../../architecture/decisions/0134-architecture-audit-resolutions.md#361--milestone-evidence-and-autonomous-development) adopted it for development. See the [local S2 coordinator and rehearsal](../../development-loop.md) and [remaining M1 charter](../../m1-execution.md). The original diagram below shows the serial flow. For remaining M1 work, isolated drafts can start against reviewed interfaces. Consolidation requires accepted prerequisites. Review and QA examine the same frozen group concurrently. Both must pass before verification. Each member retains its own acceptance evidence. The product’s future Temporal runtime cannot be a prerequisite for building its own first slice.
 
 ## Minimum inputs before the first autonomous claim
 

@@ -16,10 +16,12 @@ The scoring script accepts a JSON object keyed by assignment label with **raw an
 
 ## Cost and authority
 
+The [current M1 charter](m1-execution.md) allows included subscription usage only. Any paid examples here illustrate the offline calculator. T.2 requires a verified zero-cost route with overage disabled.
+
 The built-in fixture names an invented model and simulated API connection. With **fictional** rates of 2 and 8 micro-USD per input and output token, 1,400 expected input and 600 expected output tokens per attempt give $0.228 for 30 assignments. Enforced maxima of 3,000 and 2,000 would bound this hypothetical batch at $0.66. The example has unknown entitlement, included-only policy, no approval, and a zero spend cap. The measured incremental charge for the offline run is zero.
 
 For planning, copy the dry run's `fixture` object into a private file and run `node tools/development/trial/trial.mjs preflight .local/estimate.json`. It exits nonzero for missing approval, route mismatch, unknown prices, unavailable quota or insufficient cap after spend and reservations. A positive arithmetic check has no execution authority. This script has **no network transport**.
 
 For [T.2](backlog/foundation.md#t2--run-the-supervised-trial-and-record-the-decision), identify one real, versioned model, reasoning effort, connection, rate source and effective interval, quota, approved billing policy and operator cap. Follow [entitlement rules](architecture/decisions/0085-model-entitlements.md). Replace every simulated value. Verify provider-enforceable token limits including reasoning, account for other billable units and reserve the maximum before each call. Refuse unknown bounds. Keep the live adapter and credentials private.
 
-Record the prompt and schema digest, exact inputs, raw outputs, time, token counts, reservations and real charges per attempt. Review every result, including failures. The operator decides Continue, revise within budget, or Stop. S2 can proceed while this is pending. S3 requires Continue.
+Record the prompt and schema digest, exact inputs, raw outputs, time, token counts, reservations and real charges per attempt. Review every result, including failures. The operator decides Continue, revise within budget, or Stop. S2 is complete. S3 requires the [reviewed T.2 decision](t2-decision.md) and separate development authority.

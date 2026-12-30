@@ -1,0 +1,50 @@
+{
+  "scope": "M1",
+  "approved": false,
+  "integrate": false,
+  "plan": null,
+  "operator": null,
+  "supervisor": null,
+  "until": null,
+  "maxCost": 0,
+  "parallel": 6,
+  "pools": [],
+  "targetHours": [12, 15],
+  "inference": "included-only",
+  "groups": {
+    "discovery": ["S3.1", "S3.2", "S3.3", "S3.4"],
+    "evidence": ["S4.1", "S4.2", "S4.3", "S4.4", "S4.5"],
+    "runtime": ["S5.1", "S5.2", "S5.3", "S5.4"],
+    "investigation": ["S5.5", "S5.6", "S5.7"],
+    "intervention": ["S6.1", "S6.2", "S6.3"],
+    "recovery": ["S8.1", "S8.2"],
+    "S8.3": ["S8.3"],
+    "S8.4": ["S8.4"],
+    "S8.5": ["S8.5"]
+  },
+  "s2": "22031de1b21df14fa9bcd9f1f265a79fbe8579fe",
+  "slices": {
+    "S3": 4,
+    "S4": 5,
+    "S5": 7,
+    "S6": 3,
+    "S8": 5
+  },
+  "separateApproval": {
+    "S8.3": ["project", "resources", "filter", "permittedData", "readOnlyConnections"],
+    "S8.4": ["pinnedModel", "effort", "connection", "billingPolicy", "dataPolicy", "evaluationBudget"],
+    "S8.5": ["compatibleVersions", "providerDataPolicy", "disclosure", "projectEvidence", "liveBudget"]
+  },
+  "limits": {
+    "timeoutMinutes": 60,
+    "retries": 2,
+    "corrections": 3,
+    "maxCost": 0,
+    "fixtureHosts": 1,
+    "integrationWriters": 1,
+    "externalWrites": false,
+    "liveCalls": false,
+    "push": false,
+    "deploy": false
+  }
+}

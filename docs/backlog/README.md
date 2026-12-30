@@ -1,6 +1,6 @@
 # Detailed development backlog
 
-**Status** — [S1.1](../fictional-run.md) is integrated and [T.1](../analyzer-trial.md) has passed its offline dry run. T.2 and S2 remain pending. The [architecture](../architecture/overview.md) and accepted ADRs govern behavior. The item boundaries and dependencies guide implementation planning. This plan grants no implementation, spending, publication or deployment authority.
+**Status** — [S1.1 and S2](../fictional-run.md) are integrated through `22031de`. [T.1](../analyzer-trial.md) passed its offline dry run. [T.2](../t2-decision.md) remains pending. The [architecture](../architecture/overview.md) and accepted ADRs govern behavior. The item boundaries and dependencies guide implementation planning. This plan grants no implementation, spending, publication or deployment authority.
 
 **First item · [S1.1 — Start, inspect and resume a fictional run once](foundation.md#s11--start-inspect-and-resume-a-fictional-run-once).** The first useful result is one recoverable run through the API, PostgreSQL, Temporal, a worker and a minimal console. See the [local verification record](../s1-evidence.md) for timings and scope.
 
@@ -57,7 +57,7 @@ Each item inherits this [definition of done](../architecture/decisions/0133-deli
 
 ### Shared changes and parallel work
 
-The main sequence is intentionally narrow. S4.1 and S4.2 can proceed independently after S3.4. S5.2 and S5.3 converge at S5.4. S8.3 and S8.4 converge at S8.5. Build negative fixtures alongside each capability. Reconcile changes to shared files before integration.
+The [accelerated M1 plan](../m1-execution.md) permits isolated drafts against reviewed interfaces before upstream integration. Consolidation and acceptance follow the dependencies below. S4.1 and S4.2 can proceed independently after S3.4. S5.2 and S5.3 converge at S5.4. S8.3 and S8.4 converge at S8.5. Build negative fixtures alongside each capability. Reconcile changes to shared files before integration.
 
 | Shared surface | Ownership and coordination |
 | --- | --- |
@@ -90,4 +90,4 @@ Use these starting points for the [41 resolutions](../architecture/decisions/013
 
 ## Autonomous development stays disabled
 
-Supervised work can proceed when requested. The [local coordinator](../development-loop.md) implements the [adopted protocol](../audits/architecture/autonomous-development-readiness.md) for a serial S2 run. Its preparation command freezes the inputs and reruns the fictional rehearsal. Require separate authorization and a trusted supervisor before any autonomous assignment. S2 completion cannot launch S3.
+Supervised work can proceed when requested. The [local coordinator](../development-loop.md) completed the serial S2 run. The [remaining M1 charter](../m1-execution.md) groups 21 local items into six commits and retains three separate live approvals. The [next-session prompt](../m1-next-session.md) starts with T.2. Follow the [adopted protocol](../audits/architecture/autonomous-development-readiness.md). Require a supervised trial, explicit Continue, a frozen plan, separate authorization and a trusted supervisor before any S3 assignment. S2 completion cannot launch S3.

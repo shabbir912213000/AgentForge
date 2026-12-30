@@ -8,7 +8,7 @@ import { dryRun } from './trial/trial.mjs';
 export const hash = data => createHash('sha256').update(
   Buffer.isBuffer(data) ? data : JSON.stringify(data)).digest('hex');
 
-function git(root, ...args) {
+export function git(root, ...args) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'] }).trimEnd();
 }
@@ -48,7 +48,7 @@ export function confirmedIntegration(root, previous, current) {
   assert.equal(git(root, 'rev-parse', 'HEAD'), current);
 }
 
-const checks = {
+export const checks = {
   unit: 'dotnet restore --locked-mode && dotnet test --no-restore --filter Category!=Acceptance',
   console: 'npm --prefix src/console ci && npm --prefix src/console test',
   review: 'Independent review of the diff against the item, ADRs, access boundaries, data handling and failure behavior',

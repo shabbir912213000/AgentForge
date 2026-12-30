@@ -2,7 +2,9 @@
 
 [Protocol](audits/architecture/autonomous-development-readiness.md) · [S2 scope](backlog/foundation.md#s2--authorized-read) · [CLI](../tools/development/loop.mjs) · [Manifest builder](../tools/development/plan.mjs) · [State transitions](../tools/development/coordinator.mjs)
 
-**Status** — The coordinator has run with fictional workers. S2 is limited to six local development items and starts disarmed. [T.1](analyzer-trial.md) provides the offline trial prerequisite. S3 needs a separate plan and a supervised trial decision. This tool runs outside the product and has no tracker, model, push, deployment or other provider adapter.
+**Status** — S2 completed at `22031de`. Preserve the completed store. Use the separate [remaining M1 charter and supervisor instructions](m1-execution.md) for future work. [T.2](t2-decision.md) is pending. Both coordinators run outside the product and have no tracker, model, push, deployment or other provider adapter.
+
+The commands below describe the original serial S2 run. Do not prepare S2 again on the integrated checkout.
 
 ## Prepare and inspect
 
@@ -65,4 +67,6 @@ A trusted parent Codex session can use the pull commands below. A programmatic s
 
 ## Rehearsal evidence
 
-On 2026-12-30 the isolated Node 24.14.0 exercise ran 14 assignments for two fictional settings changes. A review detected a missing negative-input guard. The repair passed fresh review and QA. Each boundary advanced exactly once. The [coordinator drills](../tools/development/coordinator.test.mjs) and [trial checks](../tools/development/trial.test.mjs) passed 17 tests with zero skips. They include a real race between local processes, deliberate exits with edits or receipts pending, late and false completions, interrupted simulated integration, repeated corrections, changed inputs, a restored store and replay after advancement. The results establish local coordination behavior only. Actual worker isolation and Git integration still need observation on the first authorized run.
+On 2026-12-30 the isolated Node 24.14.0 exercise ran 14 assignments for two fictional settings changes. A review detected a missing negative-input guard. The repair passed fresh review and QA. Each boundary advanced exactly once. The [coordinator drills](../tools/development/coordinator.test.mjs) and [trial checks](../tools/development/trial.test.mjs) passed 17 tests with zero skips. They include a real race between local processes, deliberate exits with edits or receipts pending, late and false completions, interrupted simulated integration, repeated corrections, changed inputs, a restored store and replay after advancement.
+
+The subsequent supervised run integrated six S2 items using fresh checkouts and recorded one S2 completion. The last clean checkout passed 19 backend and 24 console tests, plus six acceptance tests and 14 browser tests per profile. The two profiles use local fictional services. The live Analyzer trial is separate.

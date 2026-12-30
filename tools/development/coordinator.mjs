@@ -3,17 +3,17 @@ import { randomUUID } from 'node:crypto';
 import { changes, hash } from './plan.mjs';
 import { Store } from './store.mjs';
 
-const present = s => typeof s === 'string' && !!s.trim();
+export const present = s => typeof s === 'string' && !!s.trim();
 const same = (a, b) => a.head === b.head && a.tree === b.tree;
 const next = { implement: 'review', review: 'qa', qa: 'verify', verify: 'integrate', integrate: 'recheck' };
 
-function checkSnapshot(plan, snapshot) {
+export function checkSnapshot(plan, snapshot) {
   assert.equal(snapshot.tree, hash(snapshot.files), 'Invalid snapshot');
   for (const [path, digest] of Object.entries(plan.sources))
     assert.equal(snapshot.files[path], digest, 'Source drift at ' + path);
 }
 
-function scope(item, baseline, snapshot) {
+export function scope(item, baseline, snapshot) {
   const files = changes(baseline.files, snapshot.files);
   assert(files.length, 'Empty change');
   for (const file of files) {
@@ -22,8 +22,7 @@ function scope(item, baseline, snapshot) {
   return files;
 }
 
-function validateChecks(plan, report, claim) {
-  const required = plan.stages[claim.stage];
+export function validateChecks(plan, report, claim, required = plan.stages[claim.stage]) {
   assert.deepEqual(report.checks.map(x => x.id).sort(), [...required].sort(), 'Wrong checks');
   for (const check of report.checks) {
     const start = Date.parse(check.start), end = Date.parse(check.end);
@@ -39,7 +38,43 @@ function validateChecks(plan, report, claim) {
 
 // Only the trusted host can access this store. It authenticates the worker session,
 // captures the checkout itself and submits observations independently of worker text.
-export class Coordinator extends Store {
+export class ManagedStore extends Store {
+  pause(reason) {
+    assert(present(reason));
+    this.update('pause', s => ({ reason: s.pause = reason }));
+  }
+
+  resume(revision) {
+    this.update('resume', s => {
+      assert.equal(s.revision, revision);
+      assert(!this.restored && s.pause);
+      s.pause = null;
+      return { revision };
+    });
+  }
+
+  validateRestoredBaseline(s, baseline) {
+    assert(same(s.baseline, baseline), 'Reconcile integration before restore');
+  }
+
+  restore(proof, baseline) {
+    this.update('restore', s => {
+      assert(this.restored && proof.plan === this.id && proof.revision === s.revision);
+      assert(proof.priorHostFenced === true && proof.stopsReconciled === true &&
+        proof.outcomesReconciled === true && proof.budgetsReconciled === true && present(proof.operator));
+      checkSnapshot(this.plan, baseline);
+      this.validateRestoredBaseline(s, baseline, proof);
+      for (const receipt of this.db.prepare('SELECT id FROM evidence').all()) this.get(receipt.id);
+      s.pause = s.pause || 'Restored. Reauthorize and resume explicitly';
+      s.grant = null;
+      this.db.prepare('UPDATE manifest SET directory=?').run(this.directory);
+      return { proof: this.put(proof) };
+    });
+    this.restored = false;
+  }
+}
+
+export class Coordinator extends ManagedStore {
   status() {
     const s = this.state();
     const current = this.plan.items[s.index];
@@ -68,36 +103,6 @@ export class Coordinator extends Store {
       s.grant = grant;
       return { grant: this.put(grant) };
     });
-  }
-
-  pause(reason) {
-    assert(present(reason));
-    this.update('pause', s => ({ reason: s.pause = reason }));
-  }
-
-  resume(revision) {
-    this.update('resume', s => {
-      assert.equal(s.revision, revision);
-      assert(!this.restored && s.pause);
-      s.pause = null;
-      return { revision };
-    });
-  }
-
-  restore(proof, baseline) {
-    this.update('restore', s => {
-      assert(this.restored && proof.plan === this.id && proof.revision === s.revision);
-      assert(proof.priorHostFenced === true && proof.stopsReconciled === true &&
-        proof.outcomesReconciled === true && proof.budgetsReconciled === true && present(proof.operator));
-      checkSnapshot(this.plan, baseline);
-      assert(same(s.baseline, baseline), 'Reconcile integration before restore');
-      for (const receipt of this.db.prepare('SELECT id FROM evidence').all()) this.get(receipt.id);
-      s.pause = s.pause || 'Restored. Reauthorize and resume explicitly';
-      s.grant = null;
-      this.db.prepare('UPDATE manifest SET directory=?').run(this.directory);
-      return { proof: this.put(proof) };
-    });
-    this.restored = false;
   }
 
   permitted(s) {
