@@ -1,0 +1,12 @@
+# Only the isolated acceptance project uses a temporary database.
+services:
+  db:
+    volumes:
+      - type: tmpfs
+        target: /var/lib/postgresql/data
+        tmpfs:
+          size: 1073741824
+  api:
+    image: agentforge-acceptance:local
+  worker:
+    image: agentforge-acceptance:local

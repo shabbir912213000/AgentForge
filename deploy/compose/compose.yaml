@@ -1,0 +1,57 @@
+name: agentforge-fictional
+services:
+  db:
+    image: postgres:16.10-alpine
+    environment:
+      POSTGRES_DB: agentforge_fictional
+      POSTGRES_USER: fixture_owner
+      POSTGRES_PASSWORD: ${AF_OWNER:?}
+      AF_SERVICE: ${AF_SERVICE:?}
+      AF_ENGINE: ${AF_ENGINE:?}
+      AF_ID: ${AF_ID:?}
+    ports: ["127.0.0.1:55432:5432"]
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "fixture_owner", "-d", "agentforge_fictional"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  temporal:
+    image: temporalio/auto-setup:1.29.1
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: engine
+      POSTGRES_PWD: ${AF_ENGINE:?}
+      POSTGRES_SEEDS: db
+      TEMPORAL_ADDRESS: temporal:7233
+    ports: ["127.0.0.1:57233:7233"]
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "namespace", "describe", "--namespace", "default"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+  api:
+    profiles: ["full"]
+    image: agentforge-fictional:local
+    build:
+      context: ../../.local/publish
+    command: ["dotnet", "api/AgentForge.Api.dll"]
+    environment: &runtime
+      AF_ID: ${AF_ID:?}
+      AF_SERVICE: ${AF_SERVICE:?}
+      AF_PROFILE: compose
+    ports: ["127.0.0.1:5080:8080"]
+  worker:
+    profiles: ["full"]
+    image: agentforge-fictional:local
+    command: ["dotnet", "worker/AgentForge.Worker.dll"]
+    environment:
+      <<: *runtime
+      AF_FAULT: ${AF_FAULT:-}
+volumes:
+  data:

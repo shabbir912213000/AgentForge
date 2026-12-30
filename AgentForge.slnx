@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/AgentForge.Modules/AgentForge.Modules.csproj" />
+  <Project Path="src/AgentForge.Infrastructure/AgentForge.Infrastructure.csproj" />
+  <Project Path="src/AgentForge.Api/AgentForge.Api.csproj" />
+  <Project Path="src/AgentForge.Worker/AgentForge.Worker.csproj" />
+  <Project Path="tests/AgentForge.Tests/AgentForge.Tests.csproj" />
+</Solution>
