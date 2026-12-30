@@ -1,6 +1,6 @@
 # AgentForge architecture
 
-**Status** — Planned architecture. The baseline follows the [project handoff](../../AgentForge-Handoff.md) and the accepted decisions linked below, including the [accepted audit resolutions](decisions/0134-architecture-audit-resolutions.md) and the [review decisions that followed](#audit-follow-up). Examples describe intended behavior.
+**Status** — Planned architecture with a [local S1.1 implementation](../fictional-run.md). The baseline follows the [project handoff](../../AgentForge-Handoff.md) and the accepted decisions linked below, including the [accepted audit resolutions](decisions/0134-architecture-audit-resolutions.md) and the [review decisions that followed](#audit-follow-up). Examples describe intended behavior.
 
 ## Minimum delivery workflow
 

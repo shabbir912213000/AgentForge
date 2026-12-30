@@ -1,8 +1,8 @@
 # Detailed development backlog
 
-**Status** — Local development plan. All items are unstarted. The [architecture](../architecture/overview.md) and accepted ADRs govern behavior. The item boundaries and dependencies guide implementation planning. This plan grants no implementation, spending, publication or deployment authority.
+**Status** — Local development plan. [S1.1 has a local implementation](../fictional-run.md). Later items remain planned. The [architecture](../architecture/overview.md) and accepted ADRs govern behavior. The item boundaries and dependencies guide implementation planning. This plan grants no implementation, spending, publication or deployment authority.
 
-**Start with [S1.1 — Start, inspect and resume a fictional run once](foundation.md#s11--start-inspect-and-resume-a-fictional-run-once).** The first useful result is one recoverable run through the API, PostgreSQL, Temporal, a worker and a minimal console. Measure it before estimating later work.
+**First item · [S1.1 — Start, inspect and resume a fictional run once](foundation.md#s11--start-inspect-and-resume-a-fictional-run-once).** The first useful result is one recoverable run through the API, PostgreSQL, Temporal, a worker and a minimal console. See the [local verification record](../s1-evidence.md) for timings and scope.
 
 M1 has **33 items**, including the early trial and qualification. It ends with a supervised, read-only pilot. The [M1–M7 dependency map](milestones.md) covers later exits and conditional follow-ups. The [runner feasibility check](milestones.md#p1--decide-which-coding-route-is-feasible) precedes detailed M2 planning. [Release packaging](qualification.md#r1--prove-a-distributable-pilot-bundle) is separate.
 

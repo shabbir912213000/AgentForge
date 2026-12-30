@@ -1,0 +1,29 @@
+name: Fictional run
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: |
+          dotnet restore --locked-mode
+          dotnet build --no-restore
+          dotnet format --no-restore --verify-no-changes
+      - working-directory: src/console
+        run: |
+          npm ci
+          npm run generate
+          git diff --exit-code -- src/api.d.ts
+          npm run lint
+          npm run build
+          npx playwright install --with-deps chromium --only-shell
+      - run: pwsh -File tests/verify.ps1

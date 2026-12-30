@@ -1,0 +1,5 @@
+**/runtimes/*
+!**/runtimes/linux-x64
+!**/runtimes/linux-arm64
+api/runtimes/
+**/*.pdb

@@ -1,0 +1,26 @@
+:root { font: 16px/1.55 system-ui, sans-serif; color: #1c283c; background: #f5f7fa; }
+* { box-sizing: border-box; }
+body, h1, h2, ol { margin: 0; }
+header { background: #13223b; color: white; padding: 18px 0; }
+header div, main { width: min(760px, 92%); margin: auto; }
+header div, .row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+header strong { font-size: 20px; letter-spacing: -.6px; }
+header strong span { color: #72dec8; }
+header div > span { font-size: 14px; color: #daebff; }
+nav { margin: 40px 0 20px; }
+section { background: white; padding: clamp(16px, 4vw, 36px); border: 1px solid #dce2eb; border-radius: 12px; margin-bottom: 20px; }
+h1 { font-size: 30px; letter-spacing: -1px; }
+h2 { font-size: 19px; }
+p, time, nav, footer { color: #485973; }
+a { color: #194fa4; text-underline-offset: 3px; }
+button { border: none; border-radius: 7px; background: #164dbc; font: inherit; font-weight: 600; color: white; padding: 10px 20px; margin: 6px 22px 6px 0; cursor: pointer; }
+button:disabled { opacity: .55; cursor: wait; }
+button:hover { background: #113b91; }
+.badge { border-radius: 20px; padding: 4px 13px; font-weight: 600; color: #774100; background: #fff1d6; }
+.Completed { color: #00614e; background: #daf7ec; }
+.Failed, [role=alert] { color: #aa1b35; }
+ol { padding: 0; list-style: none; }
+li { margin-top: 18px; padding: 16px 0 0; border-top: 1px solid #e0e6ef; }
+time, li a, footer { font-size: 14px; display: block; margin-top: 6px; }
+code { overflow-wrap: anywhere; }
+footer { margin-bottom: 40px; }
