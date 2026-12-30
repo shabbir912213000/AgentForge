@@ -84,7 +84,8 @@ public sealed partial class Recovery
         Assert.Equal(TimeSpan.FromMinutes(30), grant.Until!.Value - grant.At);
         var runReceipt = await Decide(await Select(run, "Run", second.Decision.Id));
         Assert.Equal("Allow", (await Dispatch(Assert.Single(runReceipt.Intents))).Outcome);
-        await VerifyRead(request with { ResourceId = "r4" }, "Allow", "run_grant");
+        var localRead = await VerifyRead(request with { ResourceId = "r4" }, "Allow", "run_grant");
+        Assert.Equal(Assert.Single(runReceipt.Intents), localRead.RunGrantEventId);
         await VerifyRead(request with { Operation = "Ticket", ResourceId = "STORE" }, "Ask", "permission_required");
         await Decide(await Select(run, "Revoke", second.Decision.Id));
         await VerifyRead(request with { Operation = "RepositorySearch", ResourceId = "r4" }, "Ask", "permission_required");
@@ -94,9 +95,20 @@ public sealed partial class Recovery
             request with { Operation = "RepositorySearch", ResourceId = "r3" }), Json)!;
         Assert.Equal("Allow", grantedForeign.Decision.Outcome);
         Assert.Equal("run_grant", grantedForeign.Decision.Reason);
+        Assert.Equal(Assert.Single(named.Intents), grantedForeign.RunGrantEventId);
         Assert.Equal("r3", grantedForeign.Evidence!.ResourceId);
         Assert.Contains("Ledger", grantedForeign.Evidence.Content);
         Assert.DoesNotContain("Ledger", await SendSettings(HttpMethod.Get, Decisions + grantedForeign.Decision.Id));
+        await Decide(await Select(run, "Revoke", cross.Decision.Id));
+        var search = await VerifyRead(request with { Operation = "RepositorySearch", ResourceId = "r3" },
+            "Ask", "outside_project");
+        var replacement = await Decide(await Select(run, "Run", search.Decision.Id));
+        var cached = JsonSerializer.Deserialize<ReadResult>(await SendSettings(HttpMethod.Post, Reads,
+            request with { Operation = "CachedRepository", ResourceId = "r3" }), Json)!;
+        Assert.Equal("run_grant", cached.Decision.Reason);
+        Assert.Equal(Assert.Single(replacement.Intents), cached.RunGrantEventId);
+        Assert.NotEqual(grantedForeign.RunGrantEventId, cached.RunGrantEventId);
+        Assert.Contains("Ledger", cached.Evidence!.Content);
         await VerifyRead(request with { Operation = "GraphNeighbor" }, "Ask", "permission_required");
         await Decide(await Select(run, "End"));
         Assert.True((await Group(run)).Ended);

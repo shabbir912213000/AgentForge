@@ -88,6 +88,7 @@ public sealed partial class GatewayStore(Fixture fixture, SettingsStore settings
 
         var check = new ReadCheck(snapshot, assignment, request, now);
         var verdict = await authorization.Authorize(check);
+        Guid? runGrantEventId = null;
         if (verdict.Outcome != "Deny")
         {
             if (await Ended(db, request.RunId)) verdict = new("Deny", "run_ended");
@@ -107,14 +108,19 @@ public sealed partial class GatewayStore(Fixture fixture, SettingsStore settings
                     r.Grant(snapshot.Revision, true).Covers(check, verdict.Target!) &&
                     !existing.Any(other => other.RevokedCoverage(r.Current.Id, verdict.Target!)));
                 if (grant != null)
+                {
                     verdict = await authorization.Authorize(check with { Grant = grant.Grant(snapshot.Revision, true) });
+                    runGrantEventId = grant.Current.Id;
+                }
             }
         }
         var result = await Record(db, session.Actor, check, verdict);
         if (result.Decision.Outcome == "Ask")
             await Enqueue(db, request.RunId, request.Operation, request.ResourceId, result.Decision);
         await tx.CommitAsync();
-        return result;
+        return result.Evidence != null && result.Decision.Reason == "run_grant"
+            ? result with { RunGrantEventId = runGrantEventId }
+            : result;
     }
 
     async Task<ReadResult> Record(NpgsqlConnection db, Guid actor, ReadCheck check, ReadVerdict verdict,

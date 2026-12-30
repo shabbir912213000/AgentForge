@@ -1,7 +1,8 @@
-import { useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Client } from 'openapi-fetch'
 import type { components, paths } from './api'
+import { validId } from './recovery/recovery'
 
 type Schema = components['schemas']
 type Group = Schema['PermissionGroup']
@@ -10,18 +11,58 @@ type Props = { api: Client<paths>, proof: string }
 const endpoint = '/api/v1/administration/gateway/permissions'
 const date = (value: string) => new Date(value).toLocaleString(undefined, { timeZoneName: 'short' })
 
-export function Inbox({ api, proof }: Props) {
-  const runId = new URLSearchParams(location.search).get('runId') ?? undefined
-  const inbox = useQuery({
+export function useInbox(api: Client<paths>, runId?: string) {
+  return useQuery({
     queryKey: ['permissions', runId],
+    enabled: runId === undefined || validId.test(runId),
     refetchInterval: 2000,
-    retry: false,
-    queryFn: async () => {
-      const result = await api.GET(endpoint, { params: { query: { runId } } })
+    queryFn: async ({ signal }) => {
+      const result = await api.GET(endpoint, { params: { query: { runId } }, signal })
       if (!result.data) throw new Error('Inbox unavailable')
       return result.data
     },
   })
+}
+
+function awaitingResult(item: Item) {
+  return item.dispatch?.outcome === 'Active' || item.dispatch?.outcome === 'Isolated'
+}
+
+function needsDecision(group: Group, item: Item) {
+  return !group.ended && !group.stale && !awaitingResult(item)
+    && ['Pending', 'Expired', 'Elapsed'].includes(item.current.state)
+}
+
+function attention(group: Group) {
+  if (group.requests.some(item => needsDecision(group, item))) return 'Needs you'
+  if (group.requests.some(r => awaitingResult(r) || (!group.stale && !group.ended && r.current.state === 'Granted' && !r.dispatch)))
+    return 'Waiting elsewhere'
+  return 'Updates'
+}
+
+function nextDeadline(group: Group) {
+  return Math.min(...group.requests.filter(r => needsDecision(group, r)).map(r => Date.parse(r.deadline)))
+}
+
+export function Decisions({ api }: Pick<Props, 'api'>) {
+  const { data, isError } = useInbox(api)
+  const groups = data?.groups ?? []
+  const count = groups.reduce((total, group) => total + group.requests.filter(r => needsDecision(group, r)).length, 0)
+  const waiting = groups.filter(g => attention(g) === 'Waiting elsewhere').length
+  return <section aria-labelledby="decisions">
+    <h2 id="decisions">Needs you</h2>
+    {isError ? <p>Unable to check permissions.</p> : !data ? <p>Checking permissions…</p> : <>
+      <p>{count ? count + ' permission decisions or expired requests to review.' : 'No permissions need review.'}
+        {' '}<a href="?inbox">Review requests</a></p>
+      {waiting > 0 && <p>{waiting} runs waiting on dispatch or results. <a href="?operations#work">Check active reads</a></p>}
+    </>}
+  </section>
+}
+
+export function Inbox({ api, proof }: Props) {
+  const client = useQueryClient()
+  const runId = new URLSearchParams(location.search).get('runId') ?? undefined
+  const inbox = useInbox(api, runId)
   const submit = useMutation({
     mutationFn: async (body: Schema['PermissionCommand']) => {
       const header = { 'X-AgentForge': proof, 'Idempotency-Key': crypto.randomUUID() }
@@ -29,10 +70,11 @@ export function Inbox({ api, proof }: Props) {
       if (!response.data) throw new Error(response.error?.detail ?? 'Decision unconfirmed. Check the audit before retrying.')
       return response.data
     },
-    onSettled: async () => { await inbox.refetch() },
+    onSettled: () => client.refetchQueries({ queryKey: ['permissions', runId], type: 'active' }),
   })
   const data = inbox.data
-  if (inbox.isError) return <p role="alert">Inbox unavailable. <a href="">Reload Inbox</a></p>
+  if (!inbox.isEnabled) return <p role="alert">Invalid run ID. <a href="?inbox">Show all runs</a></p>
+  if (inbox.isError && !data) return <p role="alert">Inbox unavailable. <a href="">Reload Inbox</a></p>
   if (!data) return <p>Loading Inbox…</p>
   const seconds = Number(data.onceSeconds)
   const duration = seconds % 60 ? seconds + ' seconds' : seconds / 60 + ' minutes'
@@ -42,6 +84,7 @@ export function Inbox({ api, proof }: Props) {
       {runId && <a href="?inbox">Show all runs</a>}
     </div>
     <p>Permissions for fictional reads. A decision grants no write access and settles no requirement.</p>
+    {inbox.isError && <p role="alert">Permission status is stale. Waiting for the next refresh.</p>}
     {submit.isError && <p role="alert">{submit.error instanceof TypeError
       ? 'Decision unconfirmed. Check the audit before retrying.' : submit.error.message}</p>}
     {submit.isSuccess && <p role="status">Decision recorded. See each operation for its outcome.</p>}
@@ -49,12 +92,38 @@ export function Inbox({ api, proof }: Props) {
       <h2>No permission requests</h2>
       <p><a href="?settings=storefront">Simulate a read</a> with a reader set to Ask.</p>
     </section>}
-    {data.groups.map(group => <Batch key={group.runId + data.revision} group={group} duration={duration}
-      busy={submit.isPending} decide={(choice, items, deferCompletion = false) => submit.mutate({
-        choice, deferCompletion, runId: group.runId, expectedRevision: data.revision,
-        selected: items.map(item => ({ requestId: item.id, expectedEvent: item.current.id })),
-      })} />)}
+    {['Needs you', 'Waiting elsewhere', 'Updates'].map(category => {
+      const groups = data.groups.filter(group => attention(group) === category)
+      if (!groups.length) return null
+      return <div key={category}>
+        <h2>{category}</h2>
+        {groups.sort((a, b) => nextDeadline(a) - nextDeadline(b)).map(group =>
+          <Batch key={group.runId + data.revision} group={group} duration={duration}
+            busy={submit.isPending || inbox.isError} decide={(choice, items, deferCompletion = false) => submit.mutate({
+              choice, deferCompletion, runId: group.runId, expectedRevision: data.revision,
+              selected: items.map(item => ({ requestId: item.id, expectedEvent: item.current.id })),
+            })} />)}
+      </div>
+    })}
   </div>
+}
+
+function Deadline({ item }: { item: Item }) {
+  const [now, tick] = useState(Date.now)
+  useEffect(() => {
+    const timer = window.setInterval(() => tick(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const expires = Date.parse(item.deadline)
+  const seconds = Math.round((expires - Date.parse(item.current.at)) / 1000)
+  const rule = seconds % 3600 === 0 ? seconds / 3600 + ' elapsed hours'
+    : seconds % 60 === 0 ? seconds / 60 + ' elapsed minutes' : seconds + ' elapsed seconds'
+  const remaining = Math.ceil((expires - now) / 1000)
+  return <>
+    <time dateTime={item.deadline}>Automatic denial at {date(item.deadline)} · {rule}, including nights and weekends</time>
+    <span>{remaining <= 0 ? 'Deadline reached. Checking the outcome…'
+      : Math.floor(remaining / 3600) + 'h ' + Math.floor(remaining % 3600 / 60) + 'm ' + remaining % 60 + 's remaining'}</span>
+  </>
 }
 
 function RunScope({ selected, project }: { selected: Item[], project: string }) {
@@ -104,7 +173,7 @@ function Batch({ group, duration, busy, decide }: {
         const event = item.current
         const name = item.operation + ' · ' + item.resourceName
         const receipt = item.dispatch
-        const unresolved = receipt?.outcome === 'Active' || receipt?.outcome === 'Isolated'
+        const unresolved = awaitingResult(item)
         const active = actionable && event.state === 'Granted'
         const timeout = ['Expired', 'Elapsed'].includes(event.state)
         const revocable = active && (event.choice === 'Run' || !receipt || receipt.outcome === 'Active')
@@ -125,7 +194,7 @@ function Batch({ group, duration, busy, decide }: {
               : 'The policy was Ask when this read was requested.'}
             {pending.includes(item) && item.currentPolicy === 'Allow' && ' This read still requires a decision.'}
             {' '}{item.impact}</p>
-          {event.state === 'Pending' && <time dateTime={item.deadline}>Automatic denial at {date(item.deadline)}</time>}
+          {event.state === 'Pending' && <Deadline item={item} />}
           {timeout && !unresolved && <p>Time expired. Access denied. A new approval permits this unchanged operation once for {duration}.</p>}
           {timeout && actionable && !unresolved && <button onClick={() => decide('Resume', [item])}>Approve and resume</button>}
           {unresolved && <p>Outcome unresolved. {timeout && 'The grant expired. '}

@@ -40,6 +40,7 @@ public sealed partial class Recovery
         var decision = read.Decision;
         Assert.Equal(outcome, decision.Outcome);
         Assert.Equal(reason, decision.Reason);
+        if (reason != "run_grant") Assert.DoesNotContain("runGrantEventId", raw);
         if (route != null) Assert.Equal(route, decision.Route);
         Assert.Matches("^[a-f0-9]{32}$", decision.TraceId);
         Assert.Equal(outcome == "Allow" ? 1 : 0, decision.AdapterCalls);

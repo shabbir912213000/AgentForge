@@ -30,6 +30,10 @@ If **Allow once** expires during a delayed read, the simulator isolates the read
 
 Revoking a covered read withdraws access to that target under the same run grant. For example, revoking Orders also stops its queued graph lookup and isolates its active cached read. Portal keeps its own access. **Revoke run grant** withdraws coverage for every target under that grant.
 
+When a [Gateway read](gateway.md#api-and-audit) returns evidence with reason `run_grant`, the response includes `runGrantEventId`. The console checks that exact Run event against the current Inbox and follows any revoked target's history through its Covered event to the original Run event. If it cannot confirm coverage, it discards the evidence without repeating the read. A later grant cannot restore that evidence.
+
+To try a replacement, open Inbox in another tab. Grant a Ledger read for the run, then revoke it. In the original simulation choose **Search repository** for Ledger and **Add read to this run**. Approve that request for the run. Choose **Read cached evidence** and add it to the same run. The new grant permits the cached Ledger result. Revoking it removes the result on refresh.
+
 ## Administration API
 
 Use the [session protocol](local-session.md#http-and-live-updates) and [generated contract](../../contracts/v1.json). Send the matching Origin and `X-AgentForge` proof on POST. The base path is `/api/v1/administration/gateway/permissions`.

@@ -147,7 +147,8 @@ public sealed partial class Recovery
         using var home = await client.GetAsync("/");
         Assert.Equal(HttpStatusCode.Redirect, home.StatusCode);
         Assert.Equal("/sign-in", home.Headers.Location!.ToString());
-        foreach (var path in new[] { "index.html", "openapi/v1.json", "api/v1/installation", Session, SettingsPath })
+        foreach (var path in new[] { "index.html", "openapi/v1.json", "api/v1/installation", Session, SettingsPath,
+            ActivityPath, HealthPath })
         {
             using var response = await client.GetAsync(path);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);

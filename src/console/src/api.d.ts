@@ -1604,12 +1604,179 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HealthSnapshot"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    project?: string;
+                    source?: string;
+                    from?: string;
+                    until?: string;
+                    limit?: number | string;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActivityPage"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {unknown} */
         ActionKind: "Start" | "Resume";
+        ActivityEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            recordedAt: string;
+            source: string;
+            /** Format: uuid */
+            actor: string;
+            project: null | string;
+            /** Format: uuid */
+            runId: null | string;
+            reader: null | string;
+            action: string;
+            outcome: string;
+            reason: null | string;
+            revision: null | string;
+            targetProject: null | string;
+            resource: null | string;
+            /** Format: uuid */
+            receiptId: null | string;
+            /** Format: uuid */
+            requestId: null | string;
+        };
+        ActivityPage: {
+            items: components["schemas"]["ActivityEntry"][];
+            nextCursor: null | string;
+        };
         AffectedAgent: {
             agentId: string;
             name: string;
@@ -1696,6 +1863,13 @@ export interface components {
         };
         /** @enum {unknown} */
         Disposition: "Pending" | "Applied" | "Superseded" | "Rejected";
+        HealthSnapshot: {
+            /** Format: date-time */
+            checkedAt: string;
+            /** Format: int64 */
+            pendingCommands: null | number | string;
+            services: components["schemas"]["ServiceHealth"][];
+        };
         Installation: {
             /** Format: uuid */
             id: string;
@@ -1860,6 +2034,8 @@ export interface components {
         ReadResult: {
             decision: components["schemas"]["ReadDecision"];
             evidence: null | components["schemas"]["ReadEvidence"];
+            /** Format: uuid */
+            runGrantEventId?: null | string;
         };
         Receipt: {
             /** Format: uuid */
@@ -1892,6 +2068,16 @@ export interface components {
         SaveProject: {
             change: components["schemas"]["ProjectChange"];
             previewToken: string;
+        };
+        ServiceHealth: {
+            component: string;
+            status: string;
+            /** Format: date-time */
+            checkedAt: string;
+            /** Format: date-time */
+            lastSuccessAt: null | string;
+            affectedWork: string;
+            recovery: string;
         };
         SessionInfo: {
             /** Format: date-time */

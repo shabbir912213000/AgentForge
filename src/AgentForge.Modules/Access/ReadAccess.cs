@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using AgentForge.Modules.Projects;
 
 namespace AgentForge.Modules.Access;
@@ -9,7 +10,8 @@ public sealed record ReadRequest(Guid RunId, Guid AttemptId, string ProjectId, s
 public sealed record ReadEvidence(string ResourceId, string Revision, string Content);
 public sealed record ReadDecision(Guid Id, string Outcome, string Reason, string Route, string Action,
     int AdapterCalls, string TraceId, DateTimeOffset RecordedAt);
-public sealed record ReadResult(ReadDecision Decision, ReadEvidence? Evidence);
+public sealed record ReadResult(ReadDecision Decision, ReadEvidence? Evidence,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RunGrantEventId = null);
 
 // No transport, provider action or target revision comes from the caller.
 public sealed record ReadCapability(string Operation, string Action, string Route)

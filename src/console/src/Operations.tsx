@@ -1,6 +1,8 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Client } from 'openapi-fetch'
 import type { components, paths } from './api'
+import { Activity, Health } from './Monitoring'
 
 type Schema = components['schemas']
 type Read = Schema['ControlledRead']
@@ -107,16 +109,35 @@ function Work({ snapshot, busy, complete }: {
   </section>
 }
 
-export function Operations({ api, proof }: Props) {
+export function Operations({ api, proof, generation }: Props & { generation: number }) {
+  useEffect(() => {
+    if (location.hash === '#audit') document.getElementById('audit')?.focus()
+  }, [])
+  return <div className="operations">
+    <h1>Operations</h1>
+    <nav aria-label="Operations sections">
+      <a href="#health">Health</a><a href="#emergency">Dispatch controls</a>
+      <a href="#work">Simulated reads</a><a href="#audit">Audit history</a>
+    </nav>
+    <Health api={api} />
+    <Dispatch generation={generation} api={api} proof={proof} />
+    <Activity api={api} />
+  </div>
+}
+
+function Dispatch({ api, proof, generation }: Props & { generation: number }) {
+  const client = useQueryClient()
   const current = useControls(api, false)
   // Freeze the reviewed queue. Live polling detects changed holds, and the
   // server verifies the preview token against current work on release.
   const preview = useMutation({
+    mutationKey: ['release-preview', generation],
+    gcTime: 0,
     networkMode: 'always',
     mutationFn: async (target: string) => {
       const result = await api.GET(endpoint, { params: { query: { preview: target } } })
       if (!result.data?.previewToken) throw new Error('Preview unavailable. Check the hold and preview again.')
-      return result.data
+      return { snapshot: result.data, generation }
     },
   })
   const submit = useMutation({
@@ -131,7 +152,7 @@ export function Operations({ api, proof }: Props) {
       return result.data
     },
     onMutate: () => preview.reset(),
-    onSettled: async () => { await current.refetch() },
+    onSettled: () => client.refetchQueries({ queryKey: ['controls', false], type: 'active' }),
   })
   const data = current.data
   if (current.isError) return <p role="alert">Dispatch status unknown. <a href="">Reload to check holds and work</a></p>
@@ -143,7 +164,7 @@ export function Operations({ api, proof }: Props) {
     const { id, held, name, scope } = control
     const emergency = scope === 'Emergency'
     const review = preview.variables === id
-    const snapshot = review && preview.data
+    const snapshot = review && preview.data?.generation === generation && preview.data.snapshot
     const ready = snapshot && snapshot.revision === revision
     if (!held) return <button disabled={busy} className={emergency ? 'stop' : ''}
       onClick={() => submit.mutate({ action: 'Pause', target: id, expectedRevision: revision, previewToken: null })}>
@@ -167,8 +188,7 @@ export function Operations({ api, proof }: Props) {
     </>
   }
   const emergency = data.controls.find(c => c.scope === 'Emergency')
-  return <div className="operations">
-    <h1>Operations</h1>
+  return <>
     {submit.isError && <p role="alert">{submit.error instanceof TypeError
       ? 'Command unconfirmed. Check dispatch before trying again.' : submit.error.message}</p>}
     {submit.isSuccess && <p role="status">{submit.data.action} recorded · Command <code>{submit.data.commandId}</code></p>}
@@ -192,5 +212,5 @@ export function Operations({ api, proof }: Props) {
     <Work snapshot={data} busy={busy} complete={intent => submit.mutate({
       action: 'Complete', target: intent, expectedRevision: revision, previewToken: null,
     })} />
-  </div>
+  </>
 }

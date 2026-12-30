@@ -349,11 +349,12 @@ public sealed partial class Recovery(ITestOutputHelper output) : IDisposable
     }
 
     async Task Browser(Fixture fixture, bool gatewayOnly = false, bool permissionsOnly = false,
-        (Guid Active, Guid Pending)? controls = null)
+        (Guid Active, Guid Pending)? controls = null, bool viewsOnly = false)
     {
         var filter = gatewayOnly ? "--grep @gateway" : permissionsOnly ? "--grep @permissions" :
-            controls != null ? "--grep @controls" : "--grep-invert @gateway|@permissions|@controls";
-        var restart = !gatewayOnly && !permissionsOnly && controls == null;
+            controls != null ? "--grep @controls" : viewsOnly ? "--grep @views" :
+            "--grep-invert @gateway|@permissions|@controls|@views";
+        var restart = !gatewayOnly && !permissionsOnly && controls == null && !viewsOnly;
         var info = new ProcessStartInfo("node", $"node_modules/@playwright/test/cli.js test {filter}")
         {
             WorkingDirectory = Path.Combine(root, "src/console"),

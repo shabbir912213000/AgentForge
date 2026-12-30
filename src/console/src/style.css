@@ -8,7 +8,13 @@ header strong { font-size: 20px; letter-spacing: -.6px; }
 header strong span { color: #72dec8; }
 header div > span { font-size: 14px; color: #daebff; }
 header button { padding: 5px 12px; margin: 0; background: transparent; border: 1px solid #7c92af; font-size: 14px; }
-nav { margin: 40px 0 20px; }
+nav { display: flex; gap: 8px 16px; flex-wrap: wrap; margin: 20px 0; }
+nav a { padding: 6px 0; }
+nav [aria-current] { color: #13223b; font-weight: 700; text-decoration-thickness: 3px; }
+:focus-visible { outline: 3px solid #2178b9; outline-offset: 3px; }
+header :focus-visible { outline-color: #72dec8; }
+main { overflow-wrap: anywhere; }
+main > h1, .permissions > div > h2 { margin-bottom: 14px; }
 section { background: white; padding: clamp(16px, 4vw, 36px); border: 1px solid #dce2eb; border-radius: 12px; margin-bottom: 20px; }
 h1 { font-size: 30px; letter-spacing: -1px; }
 h2 { font-size: 19px; }
@@ -75,3 +81,24 @@ footer { margin-bottom: 40px; }
   position: sticky; top: 12px; padding: 12px; background: #fff5f5; border: 1px solid currentColor; border-radius: 8px;
 }
 .operations [role=status] { color: #145541; background: #def7ed; }
+.connection {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 6px; margin: auto; width: min(760px, 92%); padding: 8px 0; font-size: 14px;
+}
+.connection time { margin: 0; }
+.connection button { margin: 0; padding: 6px 10px; }
+.health article, .audit article, .audit .paging { border-top: 1px solid #dce2eb; padding-top: 14px; margin-top: 14px; }
+.health article p, .audit article p { margin: 4px 0; }
+.health article h3, .audit article summary { margin: 0; }
+.health article time, .health article small { display: inline-block; margin-right: 16px; color: #485973; }
+.audit article a { display: inline-block; margin-top: 6px; }
+.audit dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; }
+.audit dd { margin: 0; font-family: monospace; }
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; margin: 18px 0; }
+.filters label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
+.filters select, .filters input {
+  font: inherit; font-weight: 400; color: inherit; background: white; border: 1px solid #8796ac;
+  padding: 8px 10px; border-radius: 6px; min-width: 0; width: 100%;
+}
+.filters .row { justify-content: start; align-items: end; }
+.filters [role=alert] { grid-column: 1 / -1; }

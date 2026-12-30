@@ -46,6 +46,10 @@ test('direct setup checks the operator connection and reviews repository access 
   const reader = page.getByLabel('Repository scanning - Read repository contents')
   await expect(reader).toHaveValue('Deny')
   const stale = await page.context().newPage()
+  // Keep the second tab on its reviewed revision until the server rejects
+  // the stale submission. SignalR may refresh it before the click otherwise.
+  const reviewed = await stale.request.get('/api/v1/administration/settings')
+  await stale.route(settings, route => route.fulfill({ response: reviewed }))
   await stale.goto(page.url())
   await stale.getByRole('button', { name: 'Preview settings' }).click()
   const saveName = 'Save Storefront settings'
@@ -68,7 +72,10 @@ test('direct setup checks the operator connection and reviews repository access 
   await expect(page.getByText('Repository scanning · Deny → Allow')).toBeVisible()
   await save.click()
   await expect(page.getByRole('status')).toContainText('Storefront settings saved')
+  const rejected = stale.waitForResponse(response => response.request().method() === 'PUT')
   await stale.getByRole('button', { name: saveName }).click()
+  expect((await rejected).status()).toBe(409)
+  await stale.unroute(settings)
   await expect(stale.getByRole('alert')).toContainText('latest revision')
   await stale.close()
   await page.reload()

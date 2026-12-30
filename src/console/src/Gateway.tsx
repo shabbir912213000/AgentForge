@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Client } from 'openapi-fetch'
 import type { paths, components } from './api'
+import { useInbox } from './Inbox'
 
 type Schema = components['schemas']
 type Props = {
@@ -30,17 +31,53 @@ const reasons: Record<string, string> = {
   dispatch_paused: 'Dispatch is paused. Review the affected scopes in Operations.',
 }
 
+// A replacement grant cannot revive evidence returned under an earlier one.
+export function retainsRunEvidence(group: Schema['PermissionGroup'] | undefined,
+  eventId: Schema['ReadResult']['runGrantEventId'], action: string, evidence: Schema['ReadEvidence']) {
+  if (!eventId || !group || group.stale || group.ended) return false
+  const grant = group.requests.find(r => r.current.id === eventId)
+  if (!grant || grant.current.state !== 'Granted' || grant.current.choice !== 'Run' || grant.action !== action)
+    return false
+  if (grant.targetProject !== group.projectId &&
+      (grant.resource !== evidence.resourceId || grant.revision !== evidence.revision)) return false
+
+  // Match GatewayStore.Wait.RevokedCoverage. A withdrawal names the Covered
+  // event, which in turn names the Run event that authorized this target.
+  return !group.requests.some(r => r.current.state === 'Revoked' && r.targetProject === grant.targetProject
+    && r.resource === evidence.resourceId && r.revision === evidence.revision
+    && r.history.some(e => e.id === r.current.source && e.choice === 'Covered' && e.source === eventId))
+}
+
+// This check can only discard a one-off result. It never fetches evidence.
+function RunEvidence({ api, attempt, eventId, action, evidence, discard }: Pick<Props, 'api'> & {
+  attempt: Schema['ReaderAttempt'], eventId: Schema['ReadResult']['runGrantEventId'],
+  action: string, evidence: Schema['ReadEvidence'], discard: () => void
+}) {
+  const inbox = useInbox(api, attempt.runId)
+  const group = inbox.data?.groups.find(g => g.runId === attempt.runId && g.projectId === attempt.projectId
+    && g.readerId === attempt.readerId)
+  const withdrawn = inbox.isError || !retainsRunEvidence(group, eventId, action, evidence)
+  useEffect(() => {
+    if (!inbox.isPending && withdrawn) discard()
+  }, [inbox.isPending, withdrawn, discard])
+  return withdrawn ? null : <p>Evidence at {evidence.revision} · {evidence.content}</p>
+}
+
 export function Gateway({ api, proof, snapshot, scope }: Props) {
   const project = snapshot.projects.find(p => p.id === scope.projectId)!
   const [readerId, reader] = useState(project.agents[0].definition.id)
   const [operation, select] = useState('Repository')
-  const [repository, choose] = useState(project.mappings[0].repositoryId)
+  const [repository, choose] = useState(project.mappings[0]?.repositoryId ?? snapshot.catalog[0]?.id ?? '')
   const [tracker, setTracker] = useState(project.trackerScope)
   const [result, show] = useState<Schema['ReadResult']>()
   const [attempt, remember] = useState<Schema['ReaderAttempt']>()
   const [pending, wait] = useState(false)
   const [error, report] = useState('')
   const ticket = operation === 'Ticket' || operation === 'TicketSearch'
+  // A settings refresh can remove the simulator while its assignment is
+  // being created. Never send the following read from an obsolete view.
+  const active = useRef<AbortController | null>(null)
+  useEffect(() => () => active.current?.abort(), [])
 
   function clear() {
     show(undefined)
@@ -48,6 +85,9 @@ export function Gateway({ api, proof, snapshot, scope }: Props) {
   }
 
   async function simulate(existing?: Schema['ReaderAttempt']) {
+    if (active.current) return
+    active.current = new AbortController()
+    const { signal } = active.current
     clear()
     wait(true)
     try {
@@ -55,8 +95,9 @@ export function Gateway({ api, proof, snapshot, scope }: Props) {
       if (!existing) {
         const start = await api.POST('/api/v1/administration/gateway/simulations', {
           params: { header: { ...header, 'Idempotency-Key': crypto.randomUUID() } },
-          body: { scope, readerId },
+          body: { scope, readerId }, signal,
         })
+        if (signal.aborted) return
         if (!start.data) {
           report(start.error?.detail ?? 'Simulation unavailable. Reload Settings.')
           return
@@ -66,7 +107,7 @@ export function Gateway({ api, proof, snapshot, scope }: Props) {
       }
       const { runId, attemptId } = existing
       const reply = await api.POST('/api/v1/administration/gateway/reads', {
-        params: { header },
+        params: { header }, signal,
         body: { runId, attemptId, projectId: scope.projectId, readerId, operation,
           resourceId: ticket ? tracker : repository },
       })
@@ -75,6 +116,7 @@ export function Gateway({ api, proof, snapshot, scope }: Props) {
     } catch {
       report('Read unconfirmed. Check the connection and reload Settings.')
     } finally {
+      active.current = null
       wait(false)
     }
   }
@@ -116,9 +158,16 @@ export function Gateway({ api, proof, snapshot, scope }: Props) {
         {result.decision.outcome === 'Ask' && attempt && <p>
           <a href={'?inbox&runId=' + attempt.runId}>Review this run in Inbox</a>
         </p>}
-        {result.evidence
-          ? <p>Evidence at {result.evidence.revision} · {result.evidence.content}</p>
-          : <p>{reasons[result.decision.reason] ?? 'Access refused. Reload and review saved permissions.'}</p>}
+        {!result.evidence
+          ? <p>{reasons[result.decision.reason] ?? 'Access refused. Reload and review saved permissions.'}</p>
+          : result.decision.reason === 'run_grant'
+            ? attempt && <RunEvidence api={api} attempt={attempt} eventId={result.runGrantEventId} action={result.decision.action}
+              evidence={result.evidence} discard={() => {
+                show(undefined)
+                remember(undefined)
+                report('The run grant could not be confirmed. Check permissions in Inbox.')
+              }} />
+            : <p>Evidence at {result.evidence.revision} · {result.evidence.content}</p>}
         <details>
           <summary>Audit reference</summary>
           <p>Decision <code>{result.decision.id}</code><br />Trace <code>{result.decision.traceId}</code></p>

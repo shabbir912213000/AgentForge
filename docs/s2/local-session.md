@@ -22,7 +22,7 @@ Use one exact origin throughout. Supported HTTP hosts are `127.0.0.1` and `local
 1. Fetch `GET /sign-in` with a fresh cookie jar. Keep the antiforgery cookie and the response's `X-AgentForge` token.
 2. Send `POST /api/v1/session` with JSON containing a single string field named `code`, that token in `X-AgentForge`, cookies and the Origin header. A 204 response sets the host-only, HttpOnly, SameSite=Strict session cookie. Never put the code or cookie in a URL. HTTP is confined to loopback and the authenticated SSH tunnel.
 3. Fetch `GET /api/v1/session` with both cookies. The reply carries `expiresAt` in UTC and a session-bound `requestToken`. Supply that token in `X-AgentForge` on changes, including `DELETE /api/v1/session` to sign out. Reload after an API restart for a fresh token. A 401 requires sign-in. For 403, check the Host and Origin and refresh the token. The [fixture helper](../../tests/operator.ps1) demonstrates this sequence.
-4. SignalR is available at `/api/v1/updates` using WebSockets only. Negotiation requires the signed-in proof. The socket upgrade requires the cookies and matching Origin. Active connections close on expiry and recheck revocation every second. No public hub methods or update events exist yet. S2.6 adds notifications. HTTP receipts remain authoritative.
+4. SignalR is available at `/api/v1/updates` using WebSockets only. Negotiation requires the signed-in proof. The socket upgrade requires the cookies and matching Origin. Active connections close on expiry and recheck revocation every second. The hub sends [revision notifications](views.md#snapshots-and-notifications) and exposes no client-callable methods. HTTP receipts remain authoritative.
 
 ## SSH forwarding
 

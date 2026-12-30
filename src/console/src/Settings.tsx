@@ -5,7 +5,7 @@ import type { paths, components } from './api'
 import { Gateway } from './Gateway'
 
 type Schema = components['schemas']
-type Props = { api: Client<paths>, proof: string, projectId: string }
+type Props = { api: Client<paths>, proof: string, projectId: string, generation: number }
 type Project = Schema['ProjectView']
 type Snapshot = Schema['SettingsSnapshot']
 type Change = Schema['ProjectChange']
@@ -14,20 +14,17 @@ const endpoint = '/api/v1/administration/settings'
 
 export function Settings(props: Props) {
   const [notice, setNotice] = useState('')
+  const [editor, reset] = useState(0)
   const state = useQuery({
     queryKey: ['settings'],
-    retry: false,
-    // Do not replace an open draft with a background fetch.
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    queryFn: async () => {
-      const result = await props.api.GET(endpoint)
+    queryFn: async ({ signal }) => {
+      const result = await props.api.GET(endpoint, { signal })
       if (!result.data) throw new Error('Settings unavailable')
       return result.data
     },
   })
-  if (state.isError) return <p role="alert">Settings unavailable. <a href="">Reload to check the saved revision</a></p>
   const snapshot = state.data
+  if (state.isError && !snapshot) return <p role="alert">Settings unavailable. <a href="">Reload to check the saved revision</a></p>
   if (!snapshot) return <p>Loading settings…</p>
   const project = snapshot.projects.find(item => item.id === props.projectId)
   return <div className="settings">
@@ -39,10 +36,12 @@ export function Settings(props: Props) {
         </a>)}</nav>
     </div>
     <p role="status">{notice}</p>
-    {project ? <ProjectEditor key={snapshot.revision} {...props} project={project} snapshot={snapshot}
+    {project ? <ProjectEditor key={editor} {...props} snapshot={snapshot} discard={() => reset(n => n + 1)}
       refresh={async message => {
+        // A poll started before the write cannot confirm the committed state.
         await state.refetch()
         setNotice(message)
+        if (message) reset(n => n + 1)
       }} clear={() => setNotice('')} /> : <p role="alert">Choose a project to view its settings.</p>}
   </div>
 }
@@ -61,12 +60,19 @@ function draft(snapshot: Snapshot, project: Project): Change {
   }
 }
 
-function ProjectEditor({ api, proof, snapshot, project, refresh, clear }: Props & {
-  snapshot: Snapshot, project: Project, refresh: (message: string) => Promise<void>, clear: () => void
+function ProjectEditor({ api, proof, generation, snapshot, projectId, refresh, clear, discard }: Props & {
+  snapshot: Snapshot, refresh: (message: string) => Promise<void>, clear: () => void, discard: () => void
 }) {
-  const [saved] = useState(() => draft(snapshot, project))
-  const [change, setChange] = useState(saved)
-  const [preview, setPreview] = useState<Preview>()
+  // Keep the reviewed revision with the edit. Saved permissions, credential
+  // status and the catalog must always come from the latest authorized GET.
+  const [editing, setEditing] = useState<Change>()
+  const project = snapshot.projects.find(p => p.id === projectId)!
+  const saved = draft(snapshot, project)
+  const change = editing ?? saved
+  const stale = change.scope.expectedRevision !== snapshot.revision
+  const [review, setReview] = useState<{ generation: number, preview: Preview }>()
+  const preview = !stale && review?.generation === generation ? review.preview : undefined
+  const connection = [generation, snapshot.revision, snapshot.credentialReference, project.setup.connectionVerified].join(':')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const secret = useRef<HTMLInputElement>(null)
@@ -78,13 +84,14 @@ function ProjectEditor({ api, proof, snapshot, project, refresh, clear }: Props 
   ]
 
   function edit(next: Change) {
-    setPreview(undefined)
-    setChange(next)
+    setReview(undefined)
+    setEditing(next)
     setError('')
     clear()
   }
 
   async function submit(action: 'credential' | 'test' | 'preview' | 'save') {
+    if (stale) return
     clear()
     setError('')
     setPending(true)
@@ -93,11 +100,12 @@ function ProjectEditor({ api, proof, snapshot, project, refresh, clear }: Props 
       const header = { 'X-AgentForge': proof }
       const params = { path, header: { ...header, 'Idempotency-Key': crypto.randomUUID() } }
       if (action === 'preview') {
+        setEditing(change)
         const result = await api.POST('/api/v1/administration/settings/{project}/preview', {
           params: { path, header }, body: change,
         })
         if (!result.data) throw new Error(result.error?.detail ?? 'Preview failed.')
-        setPreview(result.data)
+        setReview({ generation, preview: result.data })
         return
       }
       // Keep the credential out of component state and the mutation cache.
@@ -115,15 +123,14 @@ function ProjectEditor({ api, proof, snapshot, project, refresh, clear }: Props 
             params, body: { change, previewToken: preview!.token },
           })
       if (!result.data) {
-        // A different local key can change the checklist without a new revision.
-        if (action === 'test' && result.error?.title === 'connection_unavailable') await refresh('')
+        // A 409 also refreshes the checklist through session recovery.
         throw new Error(result.error?.detail ?? 'Change unconfirmed.')
       }
       await refresh(action === 'credential' ? 'Shared credential saved. Test each project again.'
         : action === 'test' ? project.name + ' connection verified. Agent permissions are unchanged.'
           : project.name + ' settings saved.')
     } catch (e) {
-      setPreview(undefined)
+      setReview(undefined)
       setError(e instanceof Error && !(e instanceof TypeError) ? e.message : 'Change unconfirmed. Check the saved revision.')
     } finally {
       setPending(false)
@@ -131,6 +138,11 @@ function ProjectEditor({ api, proof, snapshot, project, refresh, clear }: Props 
   }
 
   return <>
+    {stale && <p role="alert" className="settings-error">
+      Settings changed. The draft shows your earlier selections alongside the current saved permissions.
+      Discard it to edit the latest revision.
+      {' '}<button onClick={discard}>Load latest revision</button>
+    </p>}
     <section>
       <h2>{project.name} setup</h2>
       <p>Tracker {project.trackerScope} · Project revision {project.revision} · Settings revision {snapshot.revision.split('-')[0]}</p>
@@ -146,9 +158,9 @@ function ProjectEditor({ api, proof, snapshot, project, refresh, clear }: Props 
         ({snapshot.projects.map(p => p.name).join(', ')}).</p>
       {snapshot.credentialReference && <p>Reference <code>{snapshot.credentialReference}</code></p>}
       <form autoComplete="off" onSubmit={event => { event.preventDefault(); void submit('credential') }}>
-        <fieldset disabled={pending || change !== saved}>
+        <fieldset disabled={pending || !!editing}>
           <label>Fictional secret
-            <input type="password" ref={secret} autoComplete="off" required minLength={18} maxLength={106}
+            <input key={connection} type="password" ref={secret} autoComplete="off" required minLength={18} maxLength={106}
               pattern="fictional-[a-zA-Z0-9]{8,96}" aria-describedby="fictional-format" />
           </label>
           <p id="fictional-format">Use <code>fictional-</code> followed by 8 to 96 letters or digits. Never enter a real credential.</p>
@@ -158,11 +170,11 @@ function ProjectEditor({ api, proof, snapshot, project, refresh, clear }: Props 
           </button>
         </fieldset>
       </form>
-      {change !== saved && <p>Save or discard your draft before changing the connection.</p>}
+      {editing && <p>Save or discard your draft before changing the connection.</p>}
     </section>
 
     <section>
-      <fieldset disabled={pending}>
+      <fieldset disabled={pending || stale}>
         <legend>Repository mappings</legend>
         <p>Use the default target for each mapped repository in {project.name}.</p>
         {snapshot.catalog.map(repo => {
@@ -179,7 +191,7 @@ function ProjectEditor({ api, proof, snapshot, project, refresh, clear }: Props 
           </label>
         })}
       </fieldset>
-      <fieldset disabled={pending}>
+      <fieldset disabled={pending || stale}>
         <legend>Issue Finder filter</legend>
         <label className="row">Assignee
           <select value={change.filter.assignee}
@@ -200,10 +212,10 @@ function ProjectEditor({ api, proof, snapshot, project, refresh, clear }: Props 
       <h2>Read permissions · {project.name}</h2>
       <p>Each reader has its own permissions. A read includes search. New actions default to Deny.</p>
       {project.agents.map(({ definition, reads }) =>
-        <fieldset disabled={pending} key={definition.id}>
+        <fieldset disabled={pending || stale} key={definition.id}>
           <legend>{definition.name} · v{definition.version} · {definition.kind}</legend>
           {reads.map(read => {
-            const selected = change.reads.find(r => r.agentId === read.agentId && r.action === read.action)!
+            const selected = change.reads.find(r => r.agentId === read.agentId && r.action === read.action) ?? read
             const label = read.action === 'ReadTickets' ? 'Read tickets' : 'Read repository contents'
             return <label className="row" key={read.action}>{label} · Saved {read.policy}
               <select value={selected.policy} aria-label={definition.name + ' - ' + label}
@@ -214,8 +226,8 @@ function ProjectEditor({ api, proof, snapshot, project, refresh, clear }: Props 
             </label>
           })}
         </fieldset>)}
-      <button disabled={pending} onClick={() => void submit('preview')}>Preview settings</button>
-      <button disabled={pending} className="secondary" onClick={() => edit(saved)}>Discard draft</button>
+      <button disabled={pending || stale} onClick={() => void submit('preview')}>Preview settings</button>
+      <button disabled={pending} className="secondary" onClick={() => { clear(); discard() }}>Discard draft</button>
       {preview && <div className="preview" aria-live="polite">
         <h2>Review changes · {project.name}</h2>
         <p>Filter matches {preview.sampleMatches} of 3 sample tickets.</p>
@@ -223,10 +235,13 @@ function ProjectEditor({ api, proof, snapshot, project, refresh, clear }: Props 
         {preview.affectedAgents.length === 0
           ? <p>No reader gains or loses repository access.</p>
           : <ul>{preview.affectedAgents.map(a => <li key={a.agentId}>{a.name} · {a.before} → {a.after}</li>)}</ul>}
-        <button disabled={pending} onClick={() => void submit('save')}>Save {project.name} settings</button>
+        <button disabled={pending} onClick={() => void submit('save')}>
+          Save {project.name} settings
+        </button>
       </div>}
     </section>
-    {error && <p className="settings-error" role="alert">{error} <a href="">Reload settings</a></p>}
-    {change === saved && !pending && <Gateway api={api} proof={proof} snapshot={snapshot} scope={saved.scope} />}
+    {error && !stale && <p className="settings-error" role="alert">{error} <a href="">Reload settings</a></p>}
+    {!editing && !pending && <Gateway key={connection}
+      api={api} proof={proof} snapshot={snapshot} scope={saved.scope} />}
   </>
 }

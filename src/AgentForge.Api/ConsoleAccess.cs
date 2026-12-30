@@ -139,8 +139,8 @@ public static class ConsoleAccess
         }).RequireAuthorization();
     }
 
-    // The hub has no methods or events yet. Closing only at natural expiration
-    // would leave a revoked socket connected after sign-out or restore.
+    // The hub sends revision hints only. End the subscription on sign-out
+    // or restore even when the cookie has not reached its natural expiration.
     static async Task WatchSession(HttpContext ctx, RequestDelegate next)
     {
         var sessions = ctx.RequestServices.GetRequiredService<SessionStore>();

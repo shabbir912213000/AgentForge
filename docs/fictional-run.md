@@ -1,4 +1,4 @@
-# S1.1 through S2.5 · Recoverable fictional run
+# S1.1 through S2.6 · Recoverable fictional run
 
 [Backlog and acceptance script](backlog/foundation.md#s11--start-inspect-and-resume-a-fictional-run-once) · [Execution decisions](architecture/decisions/0134-architecture-audit-resolutions.md#353--durable-execution-and-module-ownership) · [Retry policy](architecture/decisions/0141-activity-retries.md) · [Host CLI](architecture/decisions/0145-pilot-delivery.md#384--host-management-commands)
 
@@ -11,6 +11,8 @@ Use [Simulate a read](s2/gateway.md) in Settings to exercise the Access Gateway 
 Use [Inbox](s2/permissions.md) to decide individual Ask requests, inspect a timeout and authorize a fresh attempt. Permission waits and the access audit survive a fictional run reset.
 
 Use [Operations](s2/controls.md) to pause dispatch, apply an emergency hold and preview a queue before resuming. Revoke an active simulated read in Inbox and check how Operations handles its late result.
+
+Use [Home and Operations](s2/views.md) to reopen a run by receipt, review service health and search the audit history. Follow the recovery drill to distinguish a stopped worker from a lost browser connection.
 
 ## Start from a checkout
 
@@ -79,7 +81,7 @@ Idempotency-Key: sample-resume-1
 {"expectedRevision":1}
 ```
 
-A changed payload under an accepted key returns 409 `key_conflict`. An obsolete revision under a new key returns 409 `stale_revision`. A competing resume can return 409 `resume_pending`. Refresh the run before trying another action. Problem Details includes a correlation ID and recovery instruction. Browser commands retain their key until a receipt arrives.
+A changed payload under an accepted key returns 409 `key_conflict`. An obsolete revision under a new key returns 409 `stale_revision`. A competing resume can return 409 `resume_pending`. Refresh the run before trying another action. Problem Details includes a correlation ID and recovery instruction. The browser keeps the command key until the submission returns its receipt or the operator explicitly [replaces an unconfirmed start after review](s2/views.md#recover-a-missing-start-response).
 
 ## What survives a crash
 
