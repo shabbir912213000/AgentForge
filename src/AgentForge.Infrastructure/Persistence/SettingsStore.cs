@@ -139,6 +139,10 @@ public sealed class SettingsStore(Fixture fixture, ReaderDefinitions definitions
 
     string Revision(int number) => $"{number}-{definitions.Revision}";
 
+    // The simulator is local and synchronous. Keep its settings stable through
+    // authorization, fixture lookup and audit without opening the vault here.
+    internal Task<SettingsSnapshot> ForAccess(NpgsqlConnection db) => Snapshot(db, write: true);
+
     async Task<SettingsSnapshot> Snapshot(NpgsqlConnection db, bool write)
     {
         await using var connection = new NpgsqlCommand(write

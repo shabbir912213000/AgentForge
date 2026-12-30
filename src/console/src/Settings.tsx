@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Client } from 'openapi-fetch'
 import type { paths, components } from './api'
+import { Gateway } from './Gateway'
 
 type Schema = components['schemas']
 type Props = { api: Client<paths>, proof: string, projectId: string }
@@ -226,5 +227,6 @@ function ProjectEditor({ api, proof, snapshot, project, refresh, clear }: Props 
       </div>}
     </section>
     {error && <p className="settings-error" role="alert">{error} <a href="">Reload settings</a></p>}
+    {change === saved && !pending && <Gateway api={api} proof={proof} snapshot={snapshot} scope={saved.scope} />}
   </>
 }

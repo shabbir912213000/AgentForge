@@ -83,6 +83,10 @@ public partial class DatabaseTests
 
         await using var permissions = new NpgsqlCommand("""
             SELECT has_table_privilege('access.settings_audit','UPDATE')
+                OR has_table_privilege('access.simulations','UPDATE')
+                OR has_table_privilege('access.read_audit','UPDATE')
+                OR has_table_privilege('access.read_audit','DELETE')
+                OR has_table_privilege('connectors.simulated_calls','DELETE')
                 OR has_table_privilege('access.reader_attempts','DELETE')
                 OR has_table_privilege('projects.repositories','INSERT')
                 OR has_table_privilege('projects.projects','DELETE')

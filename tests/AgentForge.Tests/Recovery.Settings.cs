@@ -68,33 +68,35 @@ public sealed partial class Recovery
         Assert.All(updated.Projects, p => Assert.False(p.Setup.ConnectionVerified));
     }
 
+    readonly List<Task<string>> logs = [];
+
+    async Task StartApi()
+    {
+        if (profile == "compose") await Docker("up -d --no-deps api");
+        else
+        {
+            server = Launch("Api", capture: true);
+            logs.Add(server.StandardOutput.ReadToEndAsync());
+            logs.Add(server.StandardError.ReadToEndAsync());
+        }
+        await WaitForApi();
+    }
+
+    async Task StopApi()
+    {
+        if (profile == "compose") await Docker("stop api");
+        else
+        {
+            server!.Kill();
+            await server.WaitForExitAsync().WaitAsync(Limit);
+            server.Dispose();
+            server = null;
+        }
+    }
+
     [Fact, Trait("Category", "Acceptance"), Trait("Slice", "Settings")]
     public async Task Configure_fictional_projects_without_worker_or_inference()
     {
-        var logs = new List<Task<string>>();
-        async Task StartApi()
-        {
-            if (profile == "compose") await Docker("up -d --no-deps api");
-            else
-            {
-                server = Launch("Api", capture: true);
-                logs.Add(server.StandardOutput.ReadToEndAsync());
-                logs.Add(server.StandardError.ReadToEndAsync());
-            }
-            await WaitForApi();
-        }
-        async Task StopApi()
-        {
-            if (profile == "compose") await Docker("stop api");
-            else
-            {
-                server!.Kill();
-                await server.WaitForExitAsync().WaitAsync(Limit);
-                server.Dispose();
-                server = null;
-            }
-        }
-
         await StartApi();
         await SignIn(api);
         var seed = await Settings();

@@ -42,7 +42,7 @@ static class Administration
     static void Command<T>(RouteHandlerBuilder builder) => builder.Produces<T>().ProducesProblem(400)
         .ProducesProblem(401).ProducesProblem(403).ProducesProblem(409).ProducesProblem(503);
 
-    static async Task<IResult> Reply<T>(HttpContext ctx, Func<Guid, Task<T>> execute)
+    internal static async Task<IResult> Reply<T>(HttpContext ctx, Func<Guid, Task<T>> execute)
     {
         try { return Results.Ok(await execute(ctx.Features.Get<OperatorSession>()!.Actor)); }
         catch (SettingsConflict conflict)

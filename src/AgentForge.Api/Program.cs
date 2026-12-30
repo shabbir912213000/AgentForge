@@ -20,6 +20,7 @@ builder.WebHost.UseUrls(fixture.Profile == "compose" ? "http://0.0.0.0:8080" : "
 fixture.Register(builder.Services);
 ConsoleAccess.Register(builder.Services);
 Administration.Register(builder.Services);
+Gateway.Register(builder.Services);
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);
 builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 builder.Services.AddOpenApi(options => options.AddOperationTransformer((operation, context, _) =>
@@ -81,6 +82,7 @@ app.MapOpenApi();
 var api = app.MapGroup("/api/v1");
 ConsoleAccess.Map(app, api);
 Administration.Map(api);
+Gateway.Map(api);
 api.MapGet("/installation", () => new Installation(fixture.Id, fixture.Profile))
     .ProducesProblem(401).ProducesProblem(403).ProducesProblem(503);
 api.MapGet("/receipts/{id:guid}", async (Guid id, RunStore store, HttpContext ctx) =>

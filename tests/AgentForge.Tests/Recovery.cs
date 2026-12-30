@@ -348,9 +348,10 @@ public sealed partial class Recovery(ITestOutputHelper output) : IDisposable
         output.WriteLine("Verified four correlated spans without key, body or service password");
     }
 
-    async Task Browser(Fixture fixture)
+    async Task Browser(Fixture fixture, bool gatewayOnly = false)
     {
-        var info = new ProcessStartInfo("node", "node_modules/@playwright/test/cli.js test")
+        var filter = gatewayOnly ? "--grep @gateway" : "--grep-invert @gateway";
+        var info = new ProcessStartInfo("node", $"node_modules/@playwright/test/cli.js test {filter}")
         {
             WorkingDirectory = Path.Combine(root, "src/console"),
             UseShellExecute = false,
@@ -364,8 +365,8 @@ public sealed partial class Recovery(ITestOutputHelper output) : IDisposable
         using var browser = Process.Start(info)!;
         var stdout = browser.StandardOutput.ReadToEndAsync();
         var stderr = browser.StandardError.ReadToEndAsync();
-        await Until(() => Task.FromResult(File.Exists(handshake) || browser.HasExited));
-        if (!browser.HasExited)
+        if (!gatewayOnly) await Until(() => Task.FromResult(File.Exists(handshake) || browser.HasExited));
+        if (!gatewayOnly && !browser.HasExited)
         {
             await KillWorker();
             await StartWorker();
@@ -376,7 +377,7 @@ public sealed partial class Recovery(ITestOutputHelper output) : IDisposable
         output.WriteLine(await stdout);
         if (browser.ExitCode != 0) output.WriteLine(await stderr);
         Assert.Equal(0, browser.ExitCode);
-        Assert.True(File.Exists(handshake + ".ready"));
+        if (!gatewayOnly) Assert.True(File.Exists(handshake + ".ready"));
     }
 
     static async Task WaitForLease(Fixture fixture)

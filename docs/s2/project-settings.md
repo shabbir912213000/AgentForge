@@ -48,7 +48,7 @@ The shared connection row serializes changes in PostgreSQL. Its revision and the
 
 ## Identities and storage
 
-[File definitions](../../src/AgentForge.Api/Definitions) load at API startup. Rebuild both profiles after changing them. Each definition has a stable ID, version, display name, kind and supported read actions. A new definition or a changed definition digest defaults to Deny. Read includes listing and searching that resource type. Ask and Allow are saved policy choices. S2.3 adds enforcement at simulated read time.
+[File definitions](../../src/AgentForge.Api/Definitions) load at API startup. Rebuild both profiles after changing them. Each definition has a stable ID, version, display name, kind and supported read actions. A new definition or a changed definition digest defaults to Deny. Read includes listing and searching that resource type. [Simulate a read](gateway.md) to test the saved policy.
 
 The [background registry](../../src/AgentForge.Infrastructure/Persistence/BackgroundReaders.cs) binds catalog refresh, repository scanning and monitoring independently to one project, reader version, run and attempt. A trusted dispatcher can register another attempt for the same assignment. It cannot rebind an existing run or attempt. Registration never invokes a reader. The public API accepts no reader identity for an operator check.
 

@@ -1,4 +1,4 @@
-param([ValidateSet('hybrid','compose')]$Profile = 'hybrid', [switch]$SettingsOnly)
+param([ValidateSet('hybrid','compose')]$Profile = 'hybrid', [switch]$SettingsOnly, [switch]$GatewayOnly)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $env:TEST_PROFILE = $Profile
@@ -16,7 +16,9 @@ $env:AF_OWNER = $null
 $env:AF_ENGINE = $null
 $timer = [Diagnostics.Stopwatch]::StartNew()
 try {
-    $filter = if ($SettingsOnly) { 'Category=Acceptance&Slice=Settings' } else { 'Category=Acceptance' }
+    $filter = if ($GatewayOnly) { 'Category=Acceptance&Slice=Gateway' }
+        elseif ($SettingsOnly) { 'Category=Acceptance&Slice=Settings' }
+        else { 'Category=Acceptance' }
     dotnet test --no-build --filter $filter --logger 'console;verbosity=detailed'
 } finally {
     if ($Profile -eq 'compose') { ./deploy/fixture.ps1 stop }
