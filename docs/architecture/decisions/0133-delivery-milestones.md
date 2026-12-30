@@ -11,7 +11,9 @@ Build and qualify each new capability before enabling it. The first release foll
 
 ## 347 — Branches and CI
 
-Use short-lived feature branches and reviewable pull requests. Start with GitHub Actions for repository CI and keep all checks callable locally.
+Use short-lived feature branches and reviewable pull requests. During initial AgentForge development, the [temporary direct-push exception](../../../AGENTS.md#temporary-direct-pushes-to-agentforge-main) applies to this repository's `main` until the first end-to-end live ticket run. Keep all verification requirements in force.
+
+Start with GitHub Actions for repository CI and keep all checks callable locally.
 
 Run locked restores, build, formatting, static analysis, architecture checks, unit tests, API integration, the five-ticket scenario and essential browser tests as their slices arrive. No secrets, live connectors or paid calls in ordinary PR checks.
 

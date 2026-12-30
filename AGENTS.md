@@ -73,8 +73,18 @@ The first milestone ends at analysis with read-only integrations. Follow its [re
 ## Issue tracker and Git conventions for contributors
 
 - When given an issue reference, use the configured issue tracker adapter to retrieve the current issue and relevant evidence. Check available parent, subtasks, links, fields, comments and attachment metadata. Report inaccessible evidence. Ask which repository applies if its mapping is unclear. Modify tracker data only on explicit request.
-- Before editing or committing in an existing Git repository, inspect the branch, upstream and local changes. Preserve unrelated work. Treat designated target and release branches as protected. Fetch and branch from the verified remote target with `git switch --no-track -c <feature-branch> origin/<target>`.
-- Never commit feature work on or push directly to protected branches. Before an authorized first push, verify no upstream, use `git push --set-upstream origin HEAD:refs/heads/<feature-branch>` and verify the same-named upstream. Verify later push destinations. Integrate through PRs.
+- Before editing or committing, inspect the branch, upstream and local changes. Preserve unrelated work.
+
+### Temporary direct pushes to AgentForge main
+
+Until AgentForge completes its first authorized end-to-end run on a live ticket, work directly on this repository's `main` by default. This repository-specific exception overrides the general requirement for a feature branch and pull request. For authorized delivery, fetch `origin/main`, verify the remote and fast-forward the local branch, run the relevant checks and review the exact changes to publish. Push with `git push origin HEAD:refs/heads/main` from `main` and verify the remote commit. Never force-push. If the remote advances, reconcile and recheck before retrying.
+
+The exception expires when AgentForge discovers a real ticket, collects authorized evidence and records the Analyzer outcome for that ticket, as described in [S8.5](docs/backlog/qualification.md#s85--demonstrate-and-record-the-combined-read-only-pilot). Fictional runs and isolated connector tests do not qualify. Restore the standard PR workflow at that point. The exception applies only to contributors developing AgentForge itself. It grants no runtime permissions or authority to publish changes to managed repositories.
+
+### Standard branch rules
+
+- Outside this exception, treat target and release branches as protected. Never commit feature work on or push directly to them. Fetch and branch from the verified remote target with `git switch --no-track -c <feature-branch> origin/<target>`. Integrate through PRs.
+- When using a feature branch, verify it has no upstream before its first authorized push. Use `git push --set-upstream origin HEAD:refs/heads/<feature-branch>` and verify the same-named upstream. Verify later push destinations.
 
 ## Verify and report
 
